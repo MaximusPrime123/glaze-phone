@@ -30,7 +30,6 @@ come across.
 - Writing back to the desktop database. The phone copy is a copy.
 - Deleting a recipe on the phone does not delete it on the desktop.
 - Tags, notes and the batch weight are read only where the screen shows them.
-- Icons. The Home Screen uses a screenshot until a 180 px icon is added.
 
 ## Run it on this computer
 
@@ -42,18 +41,49 @@ python -m http.server 8765
 
 Then open <http://127.0.0.1:8765/>.
 
-## Put it on the iPhone
+## Put it on GitHub Pages
 
-An iPhone installs a web app from an **https** address, so the folder must be
-hosted first: GitHub Pages, Netlify, Cloudflare Pages and similar serve a static
-folder for free. Then, in iPhone Safari:
+The folder is a plain website, and GitHub will serve it free, over https. Pages
+serves one repository at a time, so this folder needs its own repository. It
+must be public: private repositories need a paid GitHub plan for Pages.
 
-1. Open the address.
+Do these steps once.
+
+**On GitHub**
+
+1. Make a new repository. Name it `glaze-phone`. Set it to **Public**. Do not
+   add a README, a licence or a .gitignore: this folder already has its own.
+2. Open the repository, then **Settings**, then **Pages**.
+3. Under **Build and deployment**, set **Source** to **Deploy from a branch**.
+4. Set **Branch** to `master`, set the folder to `/ (root)`, and press **Save**.
+5. Wait one or two minutes. The page shows the address when the site is live:
+   `https://maximusprime123.github.io/glaze-phone/`
+
+**On this computer**, in `phone_glaze_analyzer`, send the files up. Use your own
+GitHub name if it is not `MaximusPrime123`:
+
+```
+git remote add origin https://github.com/MaximusPrime123/glaze-phone.git
+git push -u origin master
+```
+
+Git asks for your GitHub name and a password. GitHub does not take your normal
+password here: make a personal access token on GitHub (Settings, Developer
+settings, Personal access tokens, Fine-grained tokens) and use it as the
+password.
+
+**On the iPhone**
+
+1. In Safari, open `https://maximusprime123.github.io/glaze-phone/`.
 2. Tap the Share button.
 3. Tap **Add to Home Screen**.
 
-The service worker keeps the files on the phone, so the app opens with no
-signal after the first visit.
+Pages gives the site https by itself, so you set up no certificate. The service
+worker keeps the files on the phone after the first visit, so the app then opens
+with no signal.
+
+When you change a file later, push again. Pages updates in about a minute. The
+phone may keep the old copy for one visit, then fetch the new one.
 
 ## Getting your desktop recipes across
 
@@ -91,6 +121,9 @@ core/dbfile.js               reading a desktop .db with sql.js
 data/materials.js            the 87 seeded materials, generated
 vendor/sql-wasm.js, .wasm    SQLite for the browser (sql.js 1.10.3, MIT licence)
 vendor/README.md             where that library comes from
+icons/icon-180.png           the Home Screen icon (180x180)
+icons/icon-512.png           the large icon, for the manifest
+.nojekyll                    tells GitHub Pages to serve the files as they are
 manifest.webmanifest         name, colours, standalone display
 sw.js                        the service worker: offline cache
 tests/index.html             every check
@@ -98,6 +131,7 @@ tests/fixtures/desktop.db    a small desktop database, for the import checks
 tools/run_tests.py           runs the checks in headless Edge
 tools/export_materials.py    rebuilds data/materials.js from the desktop project
 tools/make_fixture.py        rebuilds the fixture database
+tools/make_icons.py          redraws the icons
 ```
 
 ## Regenerating the material library

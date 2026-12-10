@@ -2,7 +2,7 @@
  * Keeps the app's files on the phone, so it opens with no signal after the
  * first visit. Anything not in the list is fetched, then kept for next time.
  */
-var CACHE = "glaze-shell-v3";
+var CACHE = "glaze-shell-v4";
 var SHELL = [
   "./",
   "./index.html",
@@ -15,7 +15,9 @@ var SHELL = [
   "./data/materials.js",
   "./vendor/sql-wasm.js",
   "./vendor/sql-wasm.wasm",
-  "./manifest.webmanifest"
+  "./manifest.webmanifest",
+  "./icons/icon-180.png",
+  "./icons/icon-512.png"
 ];
 
 self.addEventListener("install", function (event) {
