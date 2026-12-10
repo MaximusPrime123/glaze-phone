@@ -1,0 +1,98 @@
+/*
+ * Saving and loading recipes on the phone.
+ *
+ * The functions take a store with getItem and setItem, so the browser passes
+ * localStorage and a test can pass a plain object. No DOM, no Qt, no network.
+ *
+ * A recipe is {id, name, cone, items: [{name, amount, isAddition}], savedAt}.
+ * A row with no name or no amount is dropped on save: it is an empty row on
+ * the screen, not a recipe line.
+ */
+(function (global) {
+  "use strict";
+
+  var KEY = "phone-glaze-recipes-v1";
+
+  function all(store) {
+    try {
+      var text = store.getItem(KEY);
+      if (!text) return [];
+      var list = JSON.parse(text);
+      return Array.isArray(list) ? list : [];
+    } catch (err) {
+      return [];
+    }
+  }
+
+  function write(store, list) {
+    store.setItem(KEY, JSON.stringify(list));
+    return list;
+  }
+
+  function tidy(recipe) {
+    var items = (recipe.items || [])
+      .filter(function (item) {
+        return String(item.name || "").trim().length > 0 && Number(item.amount) > 0;
+      })
+      .map(function (item) {
+        return {
+          name: String(item.name).trim(),
+          amount: Number(item.amount),
+          isAddition: Boolean(item.isAddition)
+        };
+      });
+    return {
+      id: recipe.id || String(Date.now()) + "-" + Math.random().toString(36).slice(2, 7),
+      name: String(recipe.name || "").trim() || "Untitled",
+      cone: String(recipe.cone || "").trim(),
+      items: items,
+      savedAt: Date.now()
+    };
+  }
+
+  /* Save a new recipe, or update the one with the same id. Returns the copy kept. */
+  function save(store, recipe) {
+    var kept = tidy(recipe);
+    var list = all(store);
+    var found = false;
+    list = list.map(function (entry) {
+      if (entry.id !== kept.id) return entry;
+      found = true;
+      return kept;
+    });
+    if (!found) list.push(kept);
+    write(store, list);
+    return kept;
+  }
+
+  function remove(store, id) {
+    return write(store, all(store).filter(function (entry) { return entry.id !== id; }));
+  }
+
+  function find(store, id) {
+    var list = all(store);
+    for (var i = 0; i < list.length; i += 1) {
+      if (list[i].id === id) return list[i];
+    }
+    return null;
+  }
+
+  /* The base weight of a recipe: additions sit on top of it, as on a card. */
+  function baseTotal(recipe) {
+    var total = 0;
+    (recipe.items || []).forEach(function (item) {
+      if (!item.isAddition) total += Number(item.amount) || 0;
+    });
+    return total;
+  }
+
+  global.GlazeRecipes = {
+    KEY: KEY,
+    all: all,
+    save: save,
+    remove: remove,
+    find: find,
+    tidy: tidy,
+    baseTotal: baseTotal
+  };
+})(window);

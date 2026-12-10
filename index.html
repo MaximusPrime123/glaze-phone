@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1f3b34">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Glaze">
+  <title>Phone Glaze Analyzer</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <header class="bar">
+    <h1>Glaze</h1>
+    <button id="new-recipe" type="button" class="ghost">New</button>
+  </header>
+
+  <main>
+    <section class="card">
+      <label class="field">
+        <span>Recipe</span>
+        <input id="name" type="text" placeholder="Cone 6 Clear" autocomplete="off">
+      </label>
+      <label class="field">
+        <span>Cone</span>
+        <input id="cone" type="text" placeholder="cone 6" autocomplete="off">
+      </label>
+    </section>
+
+    <section class="numbers" id="numbers">
+      <div class="number">
+        <span class="label">Si:Al</span>
+        <strong id="si-al">–</strong>
+      </div>
+      <div class="number">
+        <span class="label">COE x10⁻⁷</span>
+        <strong id="coe">–</strong>
+      </div>
+      <div class="number">
+        <span class="label">Base total</span>
+        <strong id="total">0%</strong>
+      </div>
+    </section>
+
+    <p class="note" id="warnings" hidden></p>
+
+    <section class="card">
+      <h2>Materials</h2>
+      <div id="rows"></div>
+      <div class="add">
+        <input id="search" type="text" list="material-names" placeholder="Add a material" autocomplete="off">
+        <datalist id="material-names"></datalist>
+        <button id="add" type="button">Add</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Oxides, as fired</h2>
+      <table id="oxides">
+        <thead><tr><th>Oxide</th><th>%</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <h2>Saved recipes</h2>
+      <ul id="recipe-list" class="recipes"></ul>
+    </section>
+
+    <section class="card">
+      <h2>Your desktop database</h2>
+      <p class="hint">
+        Bring your real recipes and materials across. Choose
+        <code>glaze_analyzer.db</code> from the <code>data</code> folder beside
+        the desktop program. You will be asked before your materials are
+        replaced; saved recipes are added, never removed.
+      </p>
+      <p class="hint" id="library-state"></p>
+      <input id="db-file" type="file" accept=".db,.sqlite,application/vnd.sqlite3,application/octet-stream">
+      <button id="restore-materials" type="button" class="ghost" hidden>Use the built-in materials again</button>
+      <p class="note" id="db-status" hidden></p>
+    </section>
+
+    <p class="note" id="install-hint" hidden>
+      On the iPhone: tap Share, then <strong>Add to Home Screen</strong>. After
+      that the app opens on its own and works with no signal.
+    </p>
+  </main>
+
+  <footer class="bar foot">
+    <button id="save" type="button">Save recipe</button>
+    <button id="delete" type="button" class="ghost" hidden>Delete</button>
+  </footer>
+
+  <script src="data/materials.js"></script>
+  <script src="core/chemistry.js"></script>
+  <script src="core/recipes.js"></script>
+  <script src="core/library.js"></script>
+  <script src="vendor/sql-wasm.js"></script>
+  <script src="core/dbfile.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

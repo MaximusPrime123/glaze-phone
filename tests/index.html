@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>phone glaze tests</title>
+  <style>
+    body { font: 15px/1.5 -apple-system, "Segoe UI", sans-serif; margin: 24px; }
+    .pass { color: #186a3b; }
+    .fail { color: #a02222; font-weight: 600; }
+    .head { margin-top: 16px; font-weight: 600; }
+    .result { margin-top: 16px; font-weight: 600; }
+    #out { background: #f4f4f2; padding: 12px; }
+  </style>
+</head>
+<body>
+  <h1>Phone glaze tests</h1>
+  <p>
+    Run with <code>python tools/run_tests.py</code>. The expected numbers come
+    from the desktop app for the same recipes, and the database checks use
+    <code>tests/fixtures/desktop.db</code>, a file the desktop app wrote.
+  </p>
+  <div id="out"></div>
+
+  <script src="../data/materials.js"></script>
+  <script src="../core/chemistry.js"></script>
+  <script src="../core/recipes.js"></script>
+  <script src="../core/library.js"></script>
+  <script src="../vendor/sql-wasm.js"></script>
+  <script src="../core/dbfile.js"></script>
+  <script>
+    var passed = 0;
+    var failed = 0;
+
+    function log(text, cls) {
+      var line = document.createElement("div");
+      line.textContent = text;
+      if (cls) line.className = cls;
+      document.getElementById("out").appendChild(line);
+    }
+
+    function head(text) { log(text, "head"); }
+
+    function check(name, ok, detail) {
+      if (ok) {
+        passed += 1;
+        log("[PASS] " + name, "pass");
+      } else {
+        failed += 1;
+        log("[FAIL] " + name + (detail === undefined ? "" : " -- " + detail), "fail");
+      }
+    }
+
+    function close(actual, expected, tolerance) {
+      return typeof actual === "number" && Math.abs(actual - expected) <= tolerance;
+    }
+
+    function finish() {
+      document.title = failed ? "FAILED" : "PASSED";
+      log("RESULT " + passed + " passed, " + failed + " failed", "result");
+    }
+
+    var byName = {};
+    (window.GLAZE_MATERIALS || []).forEach(function (material) { byName[material.name] = material; });
+
+    function items(parts) {
+      return parts.map(function (part) {
+        return { material: byName[part[0]], amount: part[1] };
+      });
+    }
+
+    /* ---------- the chemistry ---------- */
+
+    head("== the material library ==");
+    check("the 87 seeded materials load", (window.GLAZE_MATERIALS || []).length === 87,
+      String((window.GLAZE_MATERIALS || []).length));
+    check("a material carries its oxide analysis",
+      Boolean(byName["Custer Feldspar"]) && close(byName["Custer Feldspar"].oxide_analysis.SiO2, 71.4, 1e-9));
+
+    head("== cone 6 clear: Custer 35, Silica 25, Whiting 20, EPK 20 ==");
+    var summary = window.Glaze.summarize(items([
+      ["Custer Feldspar", 35], ["Silica", 25], ["Whiting", 20], ["EPK Kaolin", 20]
+    ]));
+    var umf = summary.umf;
+    var fluxSum = Object.keys(umf.flux).reduce(function (sum, oxide) { return sum + umf.flux[oxide]; }, 0);
+
+    check("the flux oxides total 1.0", close(fluxSum, 1.0, 1e-9), String(fluxSum));
+    check("Si:Al is 7.696385", close(summary.siAl, 7.696385, 1e-6), String(summary.siAl));
+    check("COE is 45.24784 x10⁻⁷", close(summary.coe.x10_7, 45.24784, 1e-4), String(summary.coe.x10_7));
+    check("UMF SiO2 is 3.884654", close(window.Glaze.umfOf(umf, "SiO2"), 3.884654, 1e-6),
+      String(window.Glaze.umfOf(umf, "SiO2")));
+    check("fired SiO2 is 67.2667%", close(summary.firedOxideWtPct.SiO2, 67.266696, 1e-5),
+      String(summary.firedOxideWtPct.SiO2));
+    check("a good recipe has no warnings", summary.warnings.length === 0, summary.warnings.join(" "));
+
+    head("== recipes the chemistry cannot judge ==");
+    var noFlux = window.Glaze.summarize(items([["Silica", 100]]));
+    check("silica alone is refused, with a reason",
+      noFlux.warnings.length > 0 && noFlux.siAl === null, noFlux.warnings.join(" "));
+    check("silica alone still yields a COE of 4.998995",
+      close(noFlux.coe.x10_7, 4.998995, 1e-5), String(noFlux.coe.x10_7));
+    check("an empty recipe is refused", window.Glaze.summarize([]).warnings.length === 1);
+
+    /* ---------- saving and loading a recipe ---------- */
+
+    head("== saving and loading a recipe ==");
+    function fakeStore() {
+      var data = {};
+      return {
+        getItem: function (key) { return Object.prototype.hasOwnProperty.call(data, key) ? data[key] : null; },
+        setItem: function (key, value) { data[key] = String(value); },
+        removeItem: function (key) { delete data[key]; }
+      };
+    }
+
+    var store = fakeStore();
+    check("a new phone has no recipes", window.GlazeRecipes.all(store).length === 0);
+
+    var saved = window.GlazeRecipes.save(store, {
+      name: "  Cone 6 Clear  ",
+      cone: "cone 6",
+      items: [
+        { name: "Custer Feldspar", amount: 35 },
+        { name: "", amount: 5 },
+        { name: "Silica", amount: 0 },
+        { name: "Cobalt Oxide", amount: 1, isAddition: true }
+      ]
+    });
+    check("saving keeps one recipe", window.GlazeRecipes.all(store).length === 1);
+    check("the name is trimmed", saved.name === "Cone 6 Clear", saved.name);
+    check("empty rows are dropped", saved.items.length === 2, String(saved.items.length));
+    check("the amounts are kept", saved.items[0].amount === 35 && saved.items[1].amount === 1);
+    check("an addition is remembered", saved.items[1].isAddition === true);
+    check("the base total leaves the addition out", window.GlazeRecipes.baseTotal(saved) === 35,
+      String(window.GlazeRecipes.baseTotal(saved)));
+
+    var loaded = window.GlazeRecipes.find(store, saved.id);
+    check("the recipe loads again by id", Boolean(loaded) && loaded.name === "Cone 6 Clear");
+    check("the loaded rows come back as they went in",
+      loaded.items.length === 2 && loaded.items[1].name === "Cobalt Oxide");
+
+    saved.cone = "cone 10";
+    var again = window.GlazeRecipes.save(store, saved);
+    check("saving the same recipe updates it, and does not add a copy",
+      window.GlazeRecipes.all(store).length === 1, String(window.GlazeRecipes.all(store).length));
+    check("the change is kept", again.cone === "cone 10" && window.GlazeRecipes.find(store, saved.id).cone === "cone 10");
+    check("an empty name becomes Untitled", window.GlazeRecipes.save(store, { name: "" }).name === "Untitled");
+    check("deleting removes it",
+      window.GlazeRecipes.remove(store, saved.id).length === 1 &&
+      window.GlazeRecipes.find(store, saved.id) === null);
+
+    /* ---------- the material library ---------- */
+
+    head("== the material library ==");
+    var lib = fakeStore();
+    var first = window.GlazeLibrary.current(lib);
+    check("a new phone uses the built-in materials", first.source === "builtin", first.source);
+    check("the built-in library has 87 materials", first.list.length === 87, String(first.list.length));
+
+    var imported = [{ name: "My Custer", oxide_analysis: { SiO2: 70, Al2O3: 16 } }];
+    var afterImport = window.GlazeLibrary.save(lib, imported);
+    check("a chosen database becomes the library in use",
+      afterImport.source === "database" && afterImport.list.length === 1, afterImport.source);
+    check("the built-in materials are still whole",
+      window.GlazeLibrary.builtIn().length === 87, String(window.GlazeLibrary.builtIn().length));
+    check("choosing a database does not touch it",
+      window.GlazeLibrary.builtIn()[0].name !== "My Custer");
+
+    var back = window.GlazeLibrary.clear(lib);
+    check("there is a way back to the built-in materials",
+      back.source === "builtin" && back.list.length === 87, back.source);
+
+    lib.setItem(window.GlazeLibrary.KEY, "not a library");
+    check("a damaged stored library falls back to the built-in one",
+      window.GlazeLibrary.current(lib).source === "builtin");
+
+    /* ---------- the desktop database ---------- */
+
+    head("== a desktop database ==");
+    fetch("fixtures/desktop.db")
+      .then(function (response) { return response.arrayBuffer(); })
+      .then(function (buffer) { return window.GlazeDb.importDatabase(new Uint8Array(buffer)); })
+      .then(function (data) {
+        check("the desktop database gives its materials", data.materials.length === 87,
+          String(data.materials.length));
+        var custer = data.materials.filter(function (m) { return m.name === "Custer Feldspar"; })[0];
+        check("a material keeps its oxide analysis",
+          Boolean(custer) && close(custer.oxide_analysis.SiO2, 71.4, 1e-9),
+          custer ? JSON.stringify(custer.oxide_analysis) : "missing");
+        check("the desktop recipe is read", data.recipes.length === 1 && data.recipes[0].name === "Cone 6 Clear",
+          JSON.stringify(data.recipes.map(function (r) { return r.name; })));
+        var recipe = data.recipes[0];
+        check("the recipe keeps its cone", recipe.cone === "cone 6", recipe.cone);
+        check("the recipe keeps its five rows", recipe.items.length === 5, String(recipe.items.length));
+        check("the colorant comes in as an addition",
+          recipe.items.filter(function (item) { return item.isAddition; }).length === 1);
+        check("the base rows add to 100", window.GlazeRecipes.baseTotal(recipe) === 100,
+          String(window.GlazeRecipes.baseTotal(recipe)));
+
+        var imported = recipe.items.map(function (item) {
+          return { material: byName[item.name], amount: item.amount };
+        });
+        var chemistry = window.Glaze.summarize(imported);
+        check("the imported recipe calculates", chemistry.siAl > 0 && chemistry.coe.x10_7 > 0,
+          String(chemistry.siAl));
+
+        var shop = fakeStore();
+        window.GlazeRecipes.save(shop, {
+          id: "desktop-" + recipe.name,
+          name: recipe.name,
+          cone: recipe.cone,
+          items: recipe.items
+        });
+        check("an imported recipe lands in the saved list",
+          window.GlazeRecipes.all(shop).length === 1 &&
+          window.GlazeRecipes.all(shop)[0].items.length === 5);
+      })
+      .catch(function (err) {
+        check("the desktop database loads", false, String(err && err.message ? err.message : err));
+      })
+      .then(finish);
+  </script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+{
+  "name": "Phone Glaze Analyzer",
+  "short_name": "Glaze",
+  "description": "Glaze recipes and their chemistry, on the phone, with no signal needed.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f5f3ee",
+  "theme_color": "#1f3b34",
+  "icons": []
+}

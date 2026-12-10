@@ -1,0 +1,379 @@
+/*
+ * The one screen: a recipe, its chemistry, the recipes saved on this phone,
+ * and a way to bring the desktop database across.
+ *
+ * Nothing leaves the phone. Recipes, the open draft and an imported material
+ * library live in localStorage. The starting library is the desktop app's 87
+ * seeded materials (data/materials.js); a desktop database replaces it.
+ */
+(function () {
+  "use strict";
+
+  var DRAFT_KEY = "phone-glaze-draft-v1";
+
+  var recipes = window.GlazeRecipes;
+  var library = window.GlazeLibrary;
+  var store = window.localStorage;
+  var materials = [];
+  var byName = {};
+  var state = { id: null, name: "", cone: "", items: [] };
+
+  function $(id) { return document.getElementById(id); }
+
+  function readJson(key, fallback) {
+    try { return JSON.parse(localStorage.getItem(key)) || fallback; } catch (err) { return fallback; }
+  }
+
+  function saveDraft() {
+    try { localStorage.setItem(DRAFT_KEY, JSON.stringify(state)); } catch (err) { /* full or private mode */ }
+  }
+
+  /* ---------- the material library ---------- */
+
+  function setMaterials(list) {
+    materials = list || [];
+    byName = {};
+    materials.forEach(function (material) { byName[material.name] = material; });
+    var names = $("material-names");
+    names.textContent = "";
+    materials.forEach(function (material) {
+      var option = document.createElement("option");
+      option.value = material.name;
+      names.appendChild(option);
+    });
+  }
+
+  function setStatus(text, isError) {
+    var box = $("db-status");
+    box.hidden = !text;
+    box.textContent = text || "";
+    box.style.color = isError ? "#a02222" : "var(--brand)";
+    box.style.background = isError ? "#fbeaea" : "var(--brand-soft)";
+  }
+
+  function renderLibraryState() {
+    var inUse = library.current(store);
+    var where = inUse.source === "database" ? "from your database" : "built-in";
+    $("library-state").textContent =
+      "Materials in use: " + inUse.list.length + " (" + where + ").";
+    $("restore-materials").hidden = inUse.source !== "database";
+  }
+
+  /* Back to the 87 built-in materials. The imported list is only a copy. */
+  function restoreBuiltIn() {
+    var restored = library.clear(store);
+    setMaterials(restored.list);
+    renderLibraryState();
+    renderNumbers();
+    setStatus("Back to the built-in materials (" + restored.list.length + ").");
+  }
+
+  /* ---------- the numbers ---------- */
+
+  function computeItems() {
+    var items = [];
+    var missing = [];
+    state.items.forEach(function (item) {
+      var material = byName[item.name];
+      if (!material) {
+        if (String(item.name || "").trim()) missing.push(String(item.name).trim());
+        return;
+      }
+      items.push({ material: material, amount: Number(item.amount) || 0 });
+    });
+    return { items: items, missing: missing };
+  }
+
+  function renderNumbers() {
+    var looked = computeItems();
+    var summary = window.Glaze.summarize(looked.items);
+    var total = recipes.baseTotal(state);
+
+    $("si-al").textContent = summary.siAl === null ? "–" : summary.siAl.toFixed(2);
+    $("coe").textContent = summary.siAl === null ? "–" : summary.coe.x10_7.toFixed(1);
+    $("total").textContent = total ? Math.round(total) + "%" : "0%";
+
+    var warnings = summary.warnings.slice();
+    // An empty recipe is not a problem: say nothing until there is something.
+    if (!looked.items.some(function (item) { return item.amount > 0; })) warnings = [];
+    if (looked.missing.length) {
+      warnings.push("Not in the library, so left out: " + looked.missing.join(", ") + ".");
+    }
+    var box = $("warnings");
+    box.hidden = warnings.length === 0;
+    box.textContent = warnings.join(" ");
+
+    renderOxides(summary.firedOxideWtPct);
+  }
+
+  function renderOxides(percentages) {
+    var body = $("oxides").querySelector("tbody");
+    body.textContent = "";
+    var oxides = Object.keys(percentages).sort(function (a, b) {
+      return percentages[b] - percentages[a];
+    });
+    if (!oxides.length) {
+      var empty = document.createElement("tr");
+      var cell = document.createElement("td");
+      cell.colSpan = 2;
+      cell.textContent = "No oxide data yet.";
+      empty.appendChild(cell);
+      body.appendChild(empty);
+      return;
+    }
+    oxides.forEach(function (oxide) {
+      var row = document.createElement("tr");
+      var name = document.createElement("td");
+      name.textContent = oxide;
+      var value = document.createElement("td");
+      value.textContent = percentages[oxide].toFixed(2);
+      row.appendChild(name);
+      row.appendChild(value);
+      body.appendChild(row);
+    });
+  }
+
+  /* ---------- the material rows ---------- */
+
+  function renderRows() {
+    var rows = $("rows");
+    rows.textContent = "";
+    state.items.forEach(function (item, index) {
+      var row = document.createElement("div");
+      row.className = "row";
+
+      var name = document.createElement("input");
+      name.type = "text";
+      name.setAttribute("list", "material-names");
+      name.placeholder = item.isAddition ? "Addition" : "Material";
+      name.value = item.name || "";
+      name.addEventListener("input", function () {
+        state.items[index].name = name.value;
+        saveDraft();
+        renderNumbers();
+      });
+
+      var amount = document.createElement("input");
+      amount.type = "number";
+      amount.inputMode = "decimal";
+      amount.min = "0";
+      amount.step = "0.1";
+      amount.placeholder = "%";
+      amount.value = item.amount ? item.amount : "";
+      amount.addEventListener("input", function () {
+        state.items[index].amount = Number(amount.value) || 0;
+        saveDraft();
+        renderNumbers();
+      });
+
+      var remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "remove";
+      remove.textContent = "×";
+      remove.setAttribute("aria-label", "Remove " + (item.name || "row"));
+      remove.addEventListener("click", function () {
+        state.items.splice(index, 1);
+        saveDraft();
+        renderRows();
+        renderNumbers();
+      });
+
+      row.appendChild(name);
+      row.appendChild(amount);
+      row.appendChild(remove);
+      rows.appendChild(row);
+    });
+  }
+
+  function addItem(name) {
+    state.items.push({ name: name || "", amount: 0, isAddition: false });
+    saveDraft();
+    renderRows();
+    renderNumbers();
+  }
+
+  /* ---------- the saved recipes ---------- */
+
+  function renderRecipeList() {
+    var list = $("recipe-list");
+    list.textContent = "";
+    var saved = recipes.all(store);
+    if (!saved.length) {
+      var empty = document.createElement("li");
+      empty.textContent = "No saved recipes yet.";
+      empty.style.color = "var(--muted)";
+      list.appendChild(empty);
+      return;
+    }
+    saved
+      .slice()
+      .sort(function (a, b) { return (b.savedAt || 0) - (a.savedAt || 0); })
+      .forEach(function (recipe) {
+        var row = document.createElement("li");
+        var button = document.createElement("button");
+        button.type = "button";
+        button.textContent = recipe.name || "Untitled";
+        button.addEventListener("click", function () { openRecipe(recipe.id); });
+        var meta = document.createElement("span");
+        meta.style.color = "var(--muted)";
+        meta.style.fontSize = "14px";
+        meta.textContent = recipe.cone || "";
+        row.appendChild(button);
+        row.appendChild(meta);
+        list.appendChild(row);
+      });
+  }
+
+  function openRecipe(id) {
+    var recipe = recipes.find(store, id);
+    if (!recipe) return;
+    state = {
+      id: recipe.id,
+      name: recipe.name || "",
+      cone: recipe.cone || "",
+      items: (recipe.items || []).map(function (item) {
+        return { name: item.name, amount: item.amount, isAddition: Boolean(item.isAddition) };
+      })
+    };
+    $("name").value = state.name;
+    $("cone").value = state.cone;
+    $("delete").hidden = false;
+    saveDraft();
+    renderRows();
+    renderNumbers();
+  }
+
+  function newRecipe() {
+    state = { id: null, name: "", cone: "", items: [] };
+    $("name").value = "";
+    $("cone").value = "";
+    $("delete").hidden = true;
+    saveDraft();
+    renderRows();
+    renderNumbers();
+  }
+
+  function saveRecipe() {
+    var kept = recipes.save(store, {
+      id: state.id,
+      name: state.name,
+      cone: state.cone,
+      items: state.items
+    });
+    state.id = kept.id;
+    $("delete").hidden = false;
+    renderRecipeList();
+    var button = $("save");
+    button.textContent = "Saved";
+    window.setTimeout(function () { button.textContent = "Save recipe"; }, 1200);
+  }
+
+  function deleteRecipe() {
+    if (!state.id) return;
+    recipes.remove(store, state.id);
+    newRecipe();
+    renderRecipeList();
+  }
+
+  /* ---------- the desktop database ---------- */
+
+  function importFile(file) {
+    if (!window.confirm(
+      "Replace your material library with the one in " + file.name +
+      "? Your saved recipes stay, and you can go back to the built-in materials afterwards."
+    )) {
+      $("db-file").value = "";
+      setStatus("Import cancelled. Nothing changed.");
+      return;
+    }
+    setStatus("Reading " + file.name + " …");
+    file.arrayBuffer()
+      .then(function (buffer) {
+        return window.GlazeDb.importDatabase(new Uint8Array(buffer));
+      })
+      .then(function (data) {
+        setMaterials(data.materials);
+        try {
+          library.save(store, data.materials);
+        } catch (err) { /* a big library may not fit; the screen still works */ }
+        data.recipes.forEach(function (recipe) {
+          recipes.save(store, {
+            id: "desktop-" + recipe.id,
+            name: recipe.name,
+            cone: recipe.cone,
+            items: recipe.items
+          });
+        });
+        renderRecipeList();
+        renderLibraryState();
+        renderNumbers();
+        setStatus("Imported " + data.materials.length + " materials and " +
+          data.recipes.length + " recipe" + (data.recipes.length === 1 ? "" : "s") +
+          " from " + file.name + ".");
+      })
+      .catch(function (err) {
+        setStatus(err && err.message ? err.message : "That file could not be read.", true);
+      });
+  }
+
+  /* ---------- start ---------- */
+
+  function registerServiceWorker() {
+    if (!("serviceWorker" in navigator)) return;
+    if (location.protocol !== "https:" && location.hostname !== "127.0.0.1" && location.hostname !== "localhost") return;
+    navigator.serviceWorker.register("sw.js").catch(function () { /* offline cache is a bonus */ });
+  }
+
+  function showInstallHint() {
+    var standalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone;
+    $("install-hint").hidden = Boolean(standalone);
+  }
+
+  function start() {
+    setMaterials(library.current(store).list);
+
+    var draft = readJson(DRAFT_KEY, null);
+    if (draft && Array.isArray(draft.items)) state = draft;
+    $("name").value = state.name || "";
+    $("cone").value = state.cone || "";
+    $("delete").hidden = !state.id;
+
+    $("name").addEventListener("input", function () {
+      state.name = $("name").value;
+      saveDraft();
+    });
+    $("cone").addEventListener("input", function () {
+      state.cone = $("cone").value;
+      saveDraft();
+    });
+    $("add").addEventListener("click", function () {
+      addItem($("search").value.trim());
+      $("search").value = "";
+      $("search").focus();
+    });
+    $("search").addEventListener("keydown", function (event) {
+      if (event.key !== "Enter") return;
+      event.preventDefault();
+      addItem($("search").value.trim());
+      $("search").value = "";
+    });
+    $("new-recipe").addEventListener("click", newRecipe);
+    $("save").addEventListener("click", saveRecipe);
+    $("delete").addEventListener("click", deleteRecipe);
+    $("restore-materials").addEventListener("click", restoreBuiltIn);
+    $("db-file").addEventListener("change", function (event) {
+      var file = event.target.files && event.target.files[0];
+      if (file) importFile(file);
+    });
+
+    if (!state.items.length) state.items.push({ name: "", amount: 0, isAddition: false });
+    renderRows();
+    renderNumbers();
+    renderRecipeList();
+    renderLibraryState();
+    showInstallHint();
+    registerServiceWorker();
+  }
+
+  document.addEventListener("DOMContentLoaded", start);
+})();
