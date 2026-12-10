@@ -103,10 +103,21 @@ phone may keep the old copy for one visit, then fetch the new one.
 
 ## Getting your desktop recipes across
 
-1. On the computer, close the desktop program (so its database is not mid-write).
-2. Copy `data\glaze_analyzer.db` to the phone: AirDrop, OneDrive, email to
-   yourself, or the Files app.
-3. In the phone app, under **Your desktop database**, choose the file.
+1. On the computer, close the desktop program, so the database is not mid-write.
+2. Send the file to the phone by one of these ways.
+
+   **Email.** Right-click `data\glaze_analyzer.db`, choose **Send to**, then
+   **Mail recipient**, and send it to your own address. On the phone, open the
+   mail, tap the attachment, tap **Share**, tap **Save to Files**, and choose
+   **On My iPhone**.
+   **OneDrive or iCloud Drive.** Copy the file into your OneDrive or iCloud
+   Drive folder on the computer. On the phone, open that app, tap the file, then
+   **Share**, then **Save to Files**.
+3. In the phone app, under **Your desktop database**, tap **Choose File**, then
+   **Browse**, then the folder you saved the file in. Choose `glaze_analyzer.db`.
+
+The file is small, about 135 KB, so mail is fine. The picker may open on
+**Recents**: tap **Browse** to reach the Files app.
 
 The file is read in the browser. Nothing is uploaded anywhere.
 
