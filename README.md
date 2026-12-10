@@ -59,6 +59,22 @@ Do these steps once.
 5. Wait one or two minutes. The page shows the address when the site is live:
    `https://maximusprime123.github.io/glaze-phone/`
 
+If **Save** stays grey after you choose `master` and `/ (root)`, the page has
+not seen a change. Two quick tries:
+
+- set the folder to `/docs`, then back to `/ (root)`;
+- set the branch to **None**, then back to `master`.
+
+If it is still grey, set the source with the GitHub API instead. This needs a
+token with the `repo` scope (classic) or **Pages: Read and write** (fine-grained):
+
+```
+curl -X PUT -H "Authorization: Bearer TOKEN" -H "Accept: application/vnd.github+json"   https://api.github.com/repos/MaximusPrime123/glaze-phone/pages   -d '{"source":{"branch":"master","path":"/"}}'
+```
+
+A `404` means the site is not made yet: change `PUT` to `POST` and run it
+again. The site builds on its own after that.
+
 **On this computer**, in `phone_glaze_analyzer`, send the files up. Use your own
 GitHub name if it is not `MaximusPrime123`:
 
