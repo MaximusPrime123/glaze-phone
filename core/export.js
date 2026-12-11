@@ -28,7 +28,7 @@
     return JSON.stringify({
       format: FORMAT,
       version: VERSION,
-      made: date.toISOString().slice(0, 10),
+      made: date.getFullYear() + "-" + pad(date.getMonth() + 1) + "-" + pad(date.getDate()),
       materials: source === "database" ? "database" : "builtin",
       recipes: (list || []).map(function (recipe) {
         return {
