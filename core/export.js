@@ -35,6 +35,9 @@
           id: String(recipe.id || ""),
           name: String(recipe.name || "").trim() || "Untitled",
           cone: String(recipe.cone || "").trim(),
+          /* When the phone last saved this recipe. The desktop uses it so an
+             older file can never write over newer work. */
+          savedAt: Number(recipe.savedAt) || 0,
           items: (recipe.items || []).map(function (item) {
             return {
               name: String(item.name || "").trim(),
