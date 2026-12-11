@@ -22,7 +22,7 @@ html, body {
 }
 
 body {
-  padding-bottom: 76px;
+  padding-bottom: 84px;
   max-width: 640px;
   margin: 0 auto;
 }
@@ -54,13 +54,13 @@ body {
   left: 0;
   right: 0;
   justify-content: stretch;
-  padding: 4px 12px max(6px, calc(env(safe-area-inset-bottom) - 26px));
+  padding: 5px 12px max(10px, calc(env(safe-area-inset-bottom) - 22px));
   border-top: 1px solid rgba(255, 255, 255, 0.15);
 }
 
 .bar.foot button {
   flex: 1;
-  padding: 10px 14px;
+  padding: 12px 14px;
   font-size: 16px;
 }
 
