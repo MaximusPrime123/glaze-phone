@@ -6,7 +6,7 @@
  * ("CHECK_VERSION"). The worker downloads the ones that changed and says so,
  * so a reload shows the new version.
  */
-var CACHE = "glaze-shell-v5";
+var CACHE = "glaze-shell-v6";
 var SHELL = [
   "./",
   "./index.html",
@@ -118,8 +118,11 @@ self.addEventListener("message", function (event) {
 
 self.addEventListener("fetch", function (event) {
   if (event.request.method !== "GET") return;
+  /* A page load asks for the folder, but the copied page is kept under
+     "./index.html", which is the entry the check below updates. */
+  var wanted = event.request.mode === "navigate" ? "./index.html" : event.request;
   event.respondWith(
-    caches.match(event.request, { ignoreSearch: true }).then(function (hit) {
+    caches.match(wanted, { ignoreSearch: true }).then(function (hit) {
       if (hit) return hit;
       return fetch(event.request).then(function (response) {
         var copy = response.clone();
