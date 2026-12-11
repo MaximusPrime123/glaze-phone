@@ -1,9 +1,10 @@
 /*
  * A file of the recipes saved on the phone, for the desktop program.
  *
- * It holds names and amounts only. The desktop already has the material data,
- * and it matches each row by the material name. The functions take plain
- * lists, so a test can call them. No DOM, no network, no Qt.
+ * It holds names, cone, unit and amounts. The desktop already has the material
+ * data, and it matches each row by the material name. The unit travels with
+ * the recipe because 300 g and 300 % are different recipes. The functions
+ * take plain lists, so a test can call them. No DOM, no network, no Qt.
  */
 (function (global) {
   "use strict";
@@ -35,6 +36,9 @@
           id: String(recipe.id || ""),
           name: String(recipe.name || "").trim() || "Untitled",
           cone: String(recipe.cone || "").trim(),
+          /* "grams" for a fixed-gram recipe, else "percent". Without this
+             the desktop writes a gram recipe back as a percent one. */
+          unit: recipe.unit === "grams" ? "grams" : "percent",
           /* When the phone last saved this recipe. The desktop uses it so an
              older file can never write over newer work. */
           savedAt: Number(recipe.savedAt) || 0,

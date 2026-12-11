@@ -4,9 +4,13 @@
  * The functions take a store with getItem and setItem, so the browser passes
  * localStorage and a test can pass a plain object. No DOM, no Qt, no network.
  *
- * A recipe is {id, name, cone, items: [{name, amount, isAddition}], savedAt}.
+ * A recipe is {id, name, cone, unit, items: [{name, amount, isAddition}], savedAt}.
  * A row with no name or no amount is dropped on save: it is an empty row on
  * the screen, not a recipe line.
+ *
+ * `unit` is "grams" for a fixed-gram recipe read from the computer, and
+ * "percent" for everything else. It is kept because the computer needs it:
+ * a 300 g row sent back without the unit becomes 300 % there.
  */
 (function (global) {
   "use strict";
@@ -45,6 +49,8 @@
       id: recipe.id || String(Date.now()) + "-" + Math.random().toString(36).slice(2, 7),
       name: String(recipe.name || "").trim() || "Untitled",
       cone: String(recipe.cone || "").trim(),
+      /* Only these two exist on the computer; anything else would be a guess. */
+      unit: recipe.unit === "grams" ? "grams" : "percent",
       items: items,
       savedAt: Date.now()
     };

@@ -135,6 +135,17 @@
     check("the base total leaves the addition out", window.GlazeRecipes.baseTotal(saved) === 35,
       String(window.GlazeRecipes.baseTotal(saved)));
 
+    var units = fakeStore();
+    check("a gram recipe keeps its unit",
+      window.GlazeRecipes.save(units, { name: "Grams", unit: "grams", items: [] }).unit === "grams");
+    check("a recipe with no unit becomes a percent recipe",
+      window.GlazeRecipes.save(units, { name: "Old" }).unit === "percent");
+    check("an unknown unit is not kept",
+      window.GlazeRecipes.save(units, { name: "Odd", unit: "kg", items: [] }).unit === "percent");
+    check("the unit survives a reload",
+      window.GlazeRecipes.all(units).filter(function (r) { return r.unit === "grams"; }).length === 1,
+      JSON.stringify(window.GlazeRecipes.all(units).map(function (r) { return r.unit; })));
+
     var loaded = window.GlazeRecipes.find(store, saved.id);
     check("the recipe loads again by id", Boolean(loaded) && loaded.name === "Cone 6 Clear");
     check("the loaded rows come back as they went in",
@@ -193,6 +204,13 @@
     check("the rows keep their amounts", read.recipes[0].items[0].amount === 25,
       JSON.stringify(read.recipes[0].items[0]));
     check("an addition stays an addition", read.recipes[0].items[1].isAddition === true);
+    check("the file carries the unit", read.recipes[0].unit === "percent", read.recipes[0].unit);
+    check("a gram recipe says grams in the file",
+      JSON.parse(window.GlazeExport.build([{ unit: "grams", items: [] }], "builtin"))
+        .recipes[0].unit === "grams");
+    check("a recipe with no unit is sent as percent",
+      JSON.parse(window.GlazeExport.build([{ items: [] }], "builtin"))
+        .recipes[0].unit === "percent");
     check("the file says when the recipe was saved",
       JSON.parse(window.GlazeExport.build([{ savedAt: 1765400000000, items: [] }], "builtin"))
         .recipes[0].savedAt === 1765400000000);

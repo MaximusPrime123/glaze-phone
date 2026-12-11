@@ -16,7 +16,7 @@
   var store = window.localStorage;
   var materials = [];
   var byName = {};
-  var state = { id: null, name: "", cone: "", items: [] };
+  var state = { id: null, name: "", cone: "", unit: "percent", items: [] };
 
   function $(id) { return document.getElementById(id); }
 
@@ -231,6 +231,7 @@
       id: recipe.id,
       name: recipe.name || "",
       cone: recipe.cone || "",
+      unit: recipe.unit || "percent",
       items: (recipe.items || []).map(function (item) {
         return { name: item.name, amount: item.amount, isAddition: Boolean(item.isAddition) };
       })
@@ -244,7 +245,7 @@
   }
 
   function newRecipe() {
-    state = { id: null, name: "", cone: "", items: [] };
+    state = { id: null, name: "", cone: "", unit: "percent", items: [] };
     $("name").value = "";
     $("cone").value = "";
     $("delete").hidden = true;
@@ -258,6 +259,7 @@
       id: state.id,
       name: state.name,
       cone: state.cone,
+      unit: state.unit,
       items: state.items
     });
     state.id = kept.id;
@@ -351,6 +353,8 @@
             id: "desktop-" + recipe.id,
             name: recipe.name,
             cone: recipe.cone,
+            /* A gram recipe from the computer must stay one. */
+            unit: recipe.amountUnit,
             items: recipe.items
           });
         });
@@ -436,6 +440,7 @@
 
     var draft = readJson(DRAFT_KEY, null);
     if (draft && Array.isArray(draft.items)) state = draft;
+    state.unit = state.unit === "grams" ? "grams" : "percent";
     $("name").value = state.name || "";
     $("cone").value = state.cone || "";
     $("delete").hidden = !state.id;

@@ -22,8 +22,10 @@ come across.
   COE estimate. The numbers match the desktop app.
 - Recipes saved in the browser, plus the open draft.
 - **Export to the computer.** **Export…** in the Saved recipes card writes every
-  phone recipe to one small file, `phone-recipes-YYYY-MM-DD.json`. On an iPhone
-  the file lands in Files, in Downloads.
+  phone recipe to one small file, `phone-recipes-YYYY-MM-DD.json`. Each recipe
+  in it names its unit, `grams` or `percent`, so a fixed-gram recipe comes back
+  to the computer as a gram recipe, not as the same numbers read as
+  percentages. On an iPhone the file lands in Files, in Downloads.
 - **Storage protection.** The app asks the browser to keep its saved recipes,
   and says so when the browser may clear them.
 - Offline use, once the page has been loaded a first time.
