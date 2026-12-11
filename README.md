@@ -21,13 +21,19 @@ come across.
 - The chemistry: as-fired oxide percentages, the unity formula, Si:Al and the
   COE estimate. The numbers match the desktop app.
 - Recipes saved in the browser, plus the open draft.
+- **Export to the computer.** **Export…** in the Saved recipes card writes every
+  phone recipe to one small file, `phone-recipes-YYYY-MM-DD.json`. On an iPhone
+  the file lands in Files, in Downloads.
+- **Storage protection.** The app asks the browser to keep its saved recipes,
+  and says so when the browser may clear them.
 - Offline use, once the page has been loaded a first time.
 
 ## Not built yet
 
 - Firing history, tests, kilns, photos, stock, suppliers and the buy list.
 - Printing, PDF export and Glazy import and export.
-- Writing back to the desktop database. The phone copy is a copy.
+- Bringing the exported file into the desktop program. The phone copy stays a
+  copy, and nothing writes to the database.
 - Deleting a recipe on the phone does not delete it on the desktop.
 - Tags, notes and the batch weight are read only where the screen shows them.
 

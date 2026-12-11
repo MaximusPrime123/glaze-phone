@@ -6,7 +6,7 @@
  * ("CHECK_VERSION"). The worker downloads the ones that changed and says so,
  * so a reload shows the new version.
  */
-var CACHE = "glaze-shell-v6";
+var CACHE = "glaze-shell-v7";
 var SHELL = [
   "./",
   "./index.html",
@@ -15,6 +15,7 @@ var SHELL = [
   "./core/chemistry.js",
   "./core/recipes.js",
   "./core/library.js",
+  "./core/export.js",
   "./core/update.js",
   "./core/dbfile.js",
   "./data/materials.js",
@@ -34,6 +35,7 @@ var WATCHED = [
   "./core/chemistry.js",
   "./core/recipes.js",
   "./core/library.js",
+  "./core/export.js",
   "./core/update.js",
   "./core/dbfile.js",
   "./data/materials.js",

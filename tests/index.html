@@ -25,6 +25,7 @@
   <script src="../core/chemistry.js"></script>
   <script src="../core/recipes.js"></script>
   <script src="../core/library.js"></script>
+  <script src="../core/export.js"></script>
   <script src="../core/update.js"></script>
   <script src="../vendor/sql-wasm.js"></script>
   <script src="../core/dbfile.js"></script>
@@ -173,6 +174,32 @@
     lib.setItem(window.GlazeLibrary.KEY, "not a library");
     check("a damaged stored library falls back to the built-in one",
       window.GlazeLibrary.current(lib).source === "builtin");
+
+    /* ---------- a file for the computer ---------- */
+
+    head("== a file for the computer ==");
+    var made = window.GlazeExport.build([
+      { id: "a1", name: " Floating Blue ", cone: "cone 6",
+        items: [{ name: "Silica", amount: 25, isAddition: false },
+                { name: "Cobalt Oxide", amount: 1, isAddition: true }] }
+    ], "database", new Date(2026, 11, 11));
+    var read = JSON.parse(made);
+    check("the file names itself", read.format === "glaze-phone-recipes" && read.version === 1,
+      read.format);
+    check("the file carries the day", read.made === "2026-12-11", read.made);
+    check("the file says which materials it used", read.materials === "database", read.materials);
+    check("the recipe comes across", read.recipes.length === 1 && read.recipes[0].name === "Floating Blue",
+      JSON.stringify(read.recipes[0]));
+    check("the rows keep their amounts", read.recipes[0].items[0].amount === 25,
+      JSON.stringify(read.recipes[0].items[0]));
+    check("an addition stays an addition", read.recipes[0].items[1].isAddition === true);
+    check("the file name carries the day",
+      window.GlazeExport.filename(new Date(2026, 11, 11)) === "phone-recipes-2026-12-11.json",
+      window.GlazeExport.filename(new Date(2026, 11, 11)));
+    check("an empty list makes an empty file",
+      JSON.parse(window.GlazeExport.build([], "builtin", new Date(2026, 0, 2))).recipes.length === 0);
+    check("a recipe with no name is still named",
+      JSON.parse(window.GlazeExport.build([{ items: [] }], "builtin")).recipes[0].name === "Untitled");
 
     /* ---------- a newer version on the server ---------- */
 

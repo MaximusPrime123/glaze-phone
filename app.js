@@ -263,6 +263,7 @@
     state.id = kept.id;
     $("delete").hidden = false;
     renderRecipeList();
+    protectStorage();
     var button = $("save");
     button.textContent = "Saved";
     window.setTimeout(function () { button.textContent = "Save recipe"; }, 1200);
@@ -273,6 +274,55 @@
     recipes.remove(store, state.id);
     newRecipe();
     renderRecipeList();
+  }
+
+  /* ---------- sending the recipes to the computer ---------- */
+
+  function setExportStatus(text, isError) {
+    var box = $("export-status");
+    box.hidden = !text;
+    box.textContent = text || "";
+    box.classList.toggle("good", !isError);
+  }
+
+  /* One small file of the saved recipes. The desktop program reads it back. */
+  function exportRecipes() {
+    var saved = recipes.all(store);
+    if (!saved.length) {
+      setExportStatus("There are no saved recipes yet. Save one first.", true);
+      return;
+    }
+    var now = new Date();
+    var name = window.GlazeExport.filename(now);
+    var text = window.GlazeExport.build(saved, library.current(store).source, now);
+    var link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+    link.download = name;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    window.setTimeout(function () { URL.revokeObjectURL(link.href); }, 5000);
+    setExportStatus("Sent " + saved.length + " recipe" + (saved.length === 1 ? "" : "s") +
+      " as " + name + ". On an iPhone the file is in Files, in Downloads.");
+  }
+
+  /* Ask the browser not to clear the saved recipes. */
+  function protectStorage() {
+    var line = $("storage-note");
+    var kept = "This phone keeps the recipes. Export them now and then as a backup.";
+    var unsure = "The phone may clear these recipes when space is low. Export them now and then to keep a copy.";
+    function say(text) { line.textContent = text; }
+    if (!navigator.storage || !navigator.storage.persist) { say(unsure); return; }
+    navigator.storage.persisted()
+      .then(function (already) {
+        if (already) { say(kept); return null; }
+        return navigator.storage.persist();
+      })
+      .then(function (allowed) {
+        if (allowed === true) say(kept);
+        else if (allowed === false) say(unsure);
+      })
+      .catch(function () { say(unsure); });
   }
 
   /* ---------- the desktop database ---------- */
@@ -410,6 +460,7 @@
       $("search").value = "";
     });
     $("new-recipe").addEventListener("click", newRecipe);
+    $("export-recipes").addEventListener("click", exportRecipes);
     $("save").addEventListener("click", saveRecipe);
     $("delete").addEventListener("click", deleteRecipe);
     $("restore-materials").addEventListener("click", restoreBuiltIn);
@@ -424,6 +475,7 @@
     renderRecipeList();
     renderLibraryState();
     showInstallHint();
+    protectStorage();
     registerServiceWorker();
   }
 
