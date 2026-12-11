@@ -16,7 +16,10 @@
   var store = window.localStorage;
   var materials = [];
   var byName = {};
-  var state = { id: null, name: "", cone: "", unit: "percent", items: [] };
+  var state = {
+    id: null, name: "", cone: "", unit: "percent",
+    notes: "", tags: "", batchWeight: 0, batchWeightUnit: "g", items: []
+  };
 
   function $(id) { return document.getElementById(id); }
 
@@ -237,12 +240,20 @@
       name: recipe.name || "",
       cone: recipe.cone || "",
       unit: recipe.unit || "percent",
+      notes: recipe.notes || "",
+      tags: recipe.tags || "",
+      batchWeight: Number(recipe.batchWeight) || 0,
+      batchWeightUnit: recipe.batchWeightUnit || "g",
       items: (recipe.items || []).map(function (item) {
         return { name: item.name, amount: item.amount, isAddition: Boolean(item.isAddition) };
       })
     };
     $("name").value = state.name;
     $("cone").value = state.cone;
+    $("notes").value = state.notes;
+    $("tags").value = state.tags;
+    $("batch-weight").value = state.batchWeight || "";
+    $("batch-weight-unit").value = state.batchWeightUnit;
     $("delete").hidden = false;
     saveDraft();
     renderRows();
@@ -250,9 +261,16 @@
   }
 
   function newRecipe() {
-    state = { id: null, name: "", cone: "", unit: "percent", items: [] };
+    state = {
+      id: null, name: "", cone: "", unit: "percent",
+      notes: "", tags: "", batchWeight: 0, batchWeightUnit: "g", items: []
+    };
     $("name").value = "";
     $("cone").value = "";
+    $("notes").value = "";
+    $("tags").value = "";
+    $("batch-weight").value = "";
+    $("batch-weight-unit").value = "g";
     $("delete").hidden = true;
     saveDraft();
     renderRows();
@@ -265,6 +283,10 @@
       name: state.name,
       cone: state.cone,
       unit: state.unit,
+      notes: state.notes,
+      tags: state.tags,
+      batchWeight: state.batchWeight,
+      batchWeightUnit: state.batchWeightUnit,
       items: state.items
     });
     state.id = kept.id;
@@ -360,6 +382,10 @@
             cone: recipe.cone,
             /* A gram recipe from the computer must stay one. */
             unit: recipe.amountUnit,
+            notes: recipe.notes || "",
+            tags: recipe.tags || "",
+            batchWeight: Number(recipe.batchWeight) || 0,
+            batchWeightUnit: recipe.batchWeightUnit || "g",
             items: recipe.items
           });
         });
@@ -448,6 +474,10 @@
     state.unit = state.unit === "grams" ? "grams" : "percent";
     $("name").value = state.name || "";
     $("cone").value = state.cone || "";
+    $("notes").value = state.notes || "";
+    $("tags").value = state.tags || "";
+    $("batch-weight").value = state.batchWeight || "";
+    $("batch-weight-unit").value = state.batchWeightUnit || "g";
     $("delete").hidden = !state.id;
 
     $("name").addEventListener("input", function () {
@@ -456,6 +486,22 @@
     });
     $("cone").addEventListener("input", function () {
       state.cone = $("cone").value;
+      saveDraft();
+    });
+    $("notes").addEventListener("input", function () {
+      state.notes = $("notes").value;
+      saveDraft();
+    });
+    $("tags").addEventListener("input", function () {
+      state.tags = $("tags").value;
+      saveDraft();
+    });
+    $("batch-weight").addEventListener("input", function () {
+      state.batchWeight = Number($("batch-weight").value) || 0;
+      saveDraft();
+    });
+    $("batch-weight-unit").addEventListener("change", function () {
+      state.batchWeightUnit = $("batch-weight-unit").value;
       saveDraft();
     });
     $("add").addEventListener("click", function () {

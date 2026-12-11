@@ -42,6 +42,12 @@
           /* When the phone last saved this recipe. The desktop uses it so an
              older file can never write over newer work. */
           savedAt: Number(recipe.savedAt) || 0,
+          /* A note, tag list or batch size made on the phone. The
+             desktop keeps its own value when a file does not say. */
+          notes: String(recipe.notes || ""),
+          tags: String(recipe.tags || ""),
+          batchWeight: Number(recipe.batchWeight) || 0,
+          batchWeightUnit: String(recipe.batchWeightUnit || "").trim(),
           items: (recipe.items || []).map(function (item) {
             return {
               name: String(item.name || "").trim(),

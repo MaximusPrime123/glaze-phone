@@ -25,7 +25,10 @@ come across.
   phone recipe to one small file, `phone-recipes-YYYY-MM-DD.json`. Each recipe
   in it names its unit, `grams` or `percent`, so a fixed-gram recipe comes back
   to the computer as a gram recipe, not as the same numbers read as
-  percentages. On an iPhone the file lands in Files, in Downloads.
+  percentages. It also carries the recipe's **Notes**, **Tags** and **Batch
+  weight** (with its unit, `g`, `kg`, `lb` or `oz`), so one edited here is not
+  blank when the computer reads the file. On an iPhone the file lands in Files,
+  in Downloads.
 - **Storage protection.** The app asks the browser to keep its saved recipes,
   and says so when the browser may clear them.
 - Offline use, once the page has been loaded a first time.
@@ -35,7 +38,8 @@ come across.
 - Firing history, tests, kilns, photos, stock, suppliers and the buy list.
 - Printing, PDF export and Glazy import and export.
 - Deleting a recipe on the phone does not delete it on the desktop.
-- Tags, notes and the batch weight are read only where the screen shows them.
+- Tags, notes and the batch weight are edited in the top card and travel to the
+  computer. They are not used for anything on the phone itself.
 
 ## Run it on this computer
 

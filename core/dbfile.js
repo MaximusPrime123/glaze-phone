@@ -105,13 +105,17 @@
 
         var recipes = query(
           db,
-          "SELECT id, name, target_cone, notes, amount_unit FROM recipes ORDER BY name"
+          "SELECT id, name, target_cone, notes, tags, batch_weight, " +
+            "batch_weight_unit, amount_unit FROM recipes ORDER BY name"
         ).map(function (row) {
           return {
             id: "desktop-" + row.id,
             name: row.name,
             cone: row.target_cone || "",
             notes: row.notes || "",
+            tags: row.tags || "",
+            batchWeight: Number(row.batch_weight) || 0,
+            batchWeightUnit: row.batch_weight_unit || "g",
             amountUnit: row.amount_unit || "percent",
             items: itemsByRecipe[row.id] || []
           };

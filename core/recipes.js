@@ -49,8 +49,13 @@
       id: recipe.id || String(Date.now()) + "-" + Math.random().toString(36).slice(2, 7),
       name: String(recipe.name || "").trim() || "Untitled",
       cone: String(recipe.cone || "").trim(),
-      /* Only these two exist on the computer; anything else would be a guess. */
       unit: recipe.unit === "grams" ? "grams" : "percent",
+      /* Carried for the computer: a note, a tag list and the batch size travel
+         with the recipe so they are not blank when it comes back. */
+      notes: String(recipe.notes || "").trim(),
+      tags: String(recipe.tags || "").trim(),
+      batchWeight: Number(recipe.batchWeight) > 0 ? Number(recipe.batchWeight) : 0,
+      batchWeightUnit: String(recipe.batchWeightUnit || "").trim(),
       items: items,
       savedAt: Date.now()
     };

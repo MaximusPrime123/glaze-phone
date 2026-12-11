@@ -165,6 +165,19 @@
       window.GlazeRecipes.all(store).length === 1, String(window.GlazeRecipes.all(store).length));
     check("the change is kept", again.cone === "cone 10" && window.GlazeRecipes.find(store, saved.id).cone === "cone 10");
     check("an empty name becomes Untitled", window.GlazeRecipes.save(store, { name: "" }).name === "Untitled");
+
+    var carries = fakeStore();
+    var kept_extra = window.GlazeRecipes.save(carries, {
+      name: "Extra", notes: " Fired well ", tags: " blue, matte ",
+      batchWeight: 1500, batchWeightUnit: "kg", items: []
+    });
+    check("a saved recipe keeps its note", kept_extra.notes === "Fired well", kept_extra.notes);
+    check("and its tags", kept_extra.tags === "blue, matte", kept_extra.tags);
+    check("and its batch",
+      kept_extra.batchWeight === 1500 && kept_extra.batchWeightUnit === "kg",
+      JSON.stringify([kept_extra.batchWeight, kept_extra.batchWeightUnit]));
+    check("a batch that is not a number is kept as zero",
+      window.GlazeRecipes.save(carries, { name: "No batch", batchWeight: -5 }).batchWeight === 0);
     check("deleting removes it",
       window.GlazeRecipes.remove(store, saved.id).length === 1 &&
       window.GlazeRecipes.find(store, saved.id) === null);
@@ -234,6 +247,17 @@
       JSON.parse(window.GlazeExport.build([], "builtin", new Date(2026, 0, 2))).recipes.length === 0);
     check("a recipe with no name is still named",
       JSON.parse(window.GlazeExport.build([{ items: [] }], "builtin")).recipes[0].name === "Untitled");
+    var carried = JSON.parse(window.GlazeExport.build([
+      { name: "Carried", notes: "Fired well", tags: "blue, matte",
+        batchWeight: 2000, batchWeightUnit: "g", items: [] }
+    ], "builtin")).recipes[0];
+    check("the file carries the note", carried.notes === "Fired well", carried.notes);
+    check("the file carries the tags", carried.tags === "blue, matte", carried.tags);
+    check("the file carries the batch weight",
+      carried.batchWeight === 2000 && carried.batchWeightUnit === "g",
+      JSON.stringify([carried.batchWeight, carried.batchWeightUnit]));
+    check("a recipe with none of them still writes them",
+      JSON.parse(window.GlazeExport.build([{ items: [] }], "builtin")).recipes[0].notes === "");
 
     /* ---------- a newer version on the server ---------- */
 
@@ -273,6 +297,12 @@
           JSON.stringify(data.recipes.map(function (r) { return r.name; })));
         var recipe = data.recipes[0];
         check("the recipe keeps its cone", recipe.cone === "cone 6", recipe.cone);
+        check("the recipe keeps its note", recipe.notes === "Fired well at cone 6.", recipe.notes);
+        /* The desktop normalises tags on save, so the file holds them without spaces. */
+        check("the recipe keeps its tags", recipe.tags === "clear,glossy", recipe.tags);
+        check("the recipe keeps its batch weight",
+          recipe.batchWeight === 2000 && recipe.batchWeightUnit === "g",
+          JSON.stringify([recipe.batchWeight, recipe.batchWeightUnit]));
         check("the recipe keeps its five rows", recipe.items.length === 5, String(recipe.items.length));
         check("the colorant comes in as an addition",
           recipe.items.filter(function (item) { return item.isAddition; }).length === 1);

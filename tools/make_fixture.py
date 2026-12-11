@@ -40,7 +40,15 @@ def main(argv: list[str]) -> int:
 
     conn = init_db(TARGET)
     inserted, _ = seed_materials(conn)
-    recipe_id = add_recipe(conn, Recipe(id=None, name="Cone 6 Clear", target_cone="cone 6"))
+    recipe_id = add_recipe(conn, Recipe(
+        id=None,
+        name="Cone 6 Clear",
+        target_cone="cone 6",
+        notes="Fired well at cone 6.",
+        tags="clear, glossy",
+        batch_weight=2000.0,
+        batch_weight_unit="g",
+    ))
     for name, amount in BASE:
         material = get_material_by_name(conn, name)
         add_recipe_item(conn, recipe_id, material.id, amount, "percent", False)
