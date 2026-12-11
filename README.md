@@ -34,8 +34,6 @@ come across.
 
 - Firing history, tests, kilns, photos, stock, suppliers and the buy list.
 - Printing, PDF export and Glazy import and export.
-- Bringing the exported file into the desktop program. The phone copy stays a
-  copy, and nothing writes to the database.
 - Deleting a recipe on the phone does not delete it on the desktop.
 - Tags, notes and the batch weight are read only where the screen shows them.
 

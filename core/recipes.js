@@ -92,6 +92,12 @@
     return total;
   }
 
+  /* The base total as the screen shows it: "100%" or "1140 g". */
+  function baseText(recipe) {
+    var total = Math.round(baseTotal(recipe));
+    return String(total) + (recipe.unit === "grams" ? " g" : "%");
+  }
+
   global.GlazeRecipes = {
     KEY: KEY,
     all: all,
@@ -99,6 +105,7 @@
     remove: remove,
     find: find,
     tidy: tidy,
-    baseTotal: baseTotal
+    baseTotal: baseTotal,
+    baseText: baseText
   };
 })(window);

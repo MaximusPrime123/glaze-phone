@@ -91,7 +91,8 @@
 
     $("si-al").textContent = summary.siAl === null ? "–" : summary.siAl.toFixed(2);
     $("coe").textContent = summary.siAl === null ? "–" : summary.coe.x10_7.toFixed(1);
-    $("total").textContent = total ? Math.round(total) + "%" : "0%";
+    $("total").textContent = recipes.baseText(state);
+    $("total-label").textContent = state.unit === "grams" ? "Batch total" : "Base total";
 
     var warnings = summary.warnings.slice();
     // An empty recipe is not a problem: say nothing until there is something.
@@ -158,7 +159,9 @@
       amount.inputMode = "decimal";
       amount.min = "0";
       amount.step = "0.1";
-      amount.placeholder = "%";
+      /* The row's unit is the recipe's unit: a gram row is not a percent. */
+      amount.placeholder = state.unit === "grams" ? "g" : "%";
+      amount.setAttribute("aria-label", state.unit === "grams" ? "Grams" : "Percent");
       amount.value = item.amount ? item.amount : "";
       amount.addEventListener("input", function () {
         state.items[index].amount = Number(amount.value) || 0;
@@ -217,7 +220,9 @@
         var meta = document.createElement("span");
         meta.style.color = "var(--muted)";
         meta.style.fontSize = "14px";
-        meta.textContent = recipe.cone || "";
+        /* A gram recipe says so here too, not only on the number. */
+        meta.textContent = [recipe.cone, recipe.unit === "grams" ? "grams" : ""]
+          .filter(Boolean).join(" · ");
         row.appendChild(button);
         row.appendChild(meta);
         list.appendChild(row);

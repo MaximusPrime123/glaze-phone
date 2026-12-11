@@ -142,6 +142,14 @@
       window.GlazeRecipes.save(units, { name: "Old" }).unit === "percent");
     check("an unknown unit is not kept",
       window.GlazeRecipes.save(units, { name: "Odd", unit: "kg", items: [] }).unit === "percent");
+    check("a percent recipe's total is a percentage",
+      window.GlazeRecipes.baseText({ items: [{ name: "Silica", amount: 60 }] }) === "60%",
+      window.GlazeRecipes.baseText({ items: [{ name: "Silica", amount: 60 }] }));
+    check("a gram recipe's total is grams",
+      window.GlazeRecipes.baseText({ unit: "grams", items: [{ name: "Silica", amount: 1140 }] }) === "1140 g",
+      window.GlazeRecipes.baseText({ unit: "grams", items: [{ name: "Silica", amount: 1140 }] }));
+    check("an empty gram recipe shows grams, not percent",
+      window.GlazeRecipes.baseText({ unit: "grams", items: [] }) === "0 g");
     check("the unit survives a reload",
       window.GlazeRecipes.all(units).filter(function (r) { return r.unit === "grams"; }).length === 1,
       JSON.stringify(window.GlazeRecipes.all(units).map(function (r) { return r.unit; })));
