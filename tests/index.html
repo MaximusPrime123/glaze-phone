@@ -25,6 +25,7 @@
   <script src="../core/chemistry.js"></script>
   <script src="../core/recipes.js"></script>
   <script src="../core/library.js"></script>
+  <script src="../core/update.js"></script>
   <script src="../vendor/sql-wasm.js"></script>
   <script src="../core/dbfile.js"></script>
   <script>
@@ -172,6 +173,27 @@
     lib.setItem(window.GlazeLibrary.KEY, "not a library");
     check("a damaged stored library falls back to the built-in one",
       window.GlazeLibrary.current(lib).source === "builtin");
+
+    /* ---------- a newer version on the server ---------- */
+
+    head("== a newer version on the server ==");
+    var watched = ["./app.js", "./app.css"];
+    check("the same files mean nothing new",
+      window.GlazeUpdate.changed(watched,
+        { "./app.js": "a", "./app.css": "b" },
+        { "./app.js": "a", "./app.css": "b" }).length === 0);
+    check("a changed file is named",
+      window.GlazeUpdate.changed(watched,
+        { "./app.js": "a", "./app.css": "b" },
+        { "./app.js": "a2", "./app.css": "b" }).join(",") === "./app.js");
+    check("a file the server did not answer for is left out",
+      window.GlazeUpdate.changed(watched,
+        { "./app.js": "a", "./app.css": "b" },
+        { "./app.css": "b" }).length === 0);
+    check("a file the phone never kept counts as new",
+      window.GlazeUpdate.changed(watched,
+        { "./app.js": "not kept", "./app.css": "b" },
+        { "./app.js": "a", "./app.css": "b" }).join(",") === "./app.js");
 
     /* ---------- the desktop database ---------- */
 

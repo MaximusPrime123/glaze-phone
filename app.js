@@ -318,10 +318,62 @@
 
   /* ---------- start ---------- */
 
+  /* ---------- a newer version on the server ---------- */
+
+  var hadController = false;
+
+  function showUpdateNote() {
+    $("update-note").hidden = false;
+  }
+
+  /* Ask the worker to compare the files it keeps with the server, and to
+     download the newer ones. It answers when that work is done. */
+  function askForUpdate() {
+    if (!navigator.onLine) return;
+    var worker = navigator.serviceWorker.controller;
+    if (!worker) return;
+    var channel = new MessageChannel();
+    var settled = false;
+    function settle(updated) {
+      if (settled) return;
+      settled = true;
+      if (updated) showUpdateNote();
+    }
+    channel.port1.onmessage = function (event) {
+      settle(Boolean(event.data && event.data.updated));
+    };
+    worker.postMessage({ type: "CHECK_VERSION" }, [channel.port2]);
+    window.setTimeout(function () { settle(false); }, 20000);
+  }
+
   function registerServiceWorker() {
     if (!("serviceWorker" in navigator)) return;
     if (location.protocol !== "https:" && location.hostname !== "127.0.0.1" && location.hostname !== "localhost") return;
-    navigator.serviceWorker.register("sw.js").catch(function () { /* offline cache is a bonus */ });
+
+    hadController = Boolean(navigator.serviceWorker.controller);
+
+    navigator.serviceWorker.addEventListener("controllerchange", function () {
+      /* A newer worker took over, and it keeps the newer files. The first
+         worker on a first visit is not a new version. */
+      if (hadController) showUpdateNote();
+      hadController = true;
+    });
+
+    navigator.serviceWorker.register("sw.js", { updateViaCache: "none" })
+      .then(function (registration) {
+        /* Ask the server for a newer worker each time the app opens. */
+        registration.update().catch(function () { /* no signal */ });
+        askForUpdate();
+      })
+      .catch(function () { /* the offline copy is a bonus */ });
+
+    /* The app may stay open for days: look again when it comes back. */
+    document.addEventListener("visibilitychange", function () {
+      if (document.visibilityState === "visible") askForUpdate();
+    });
+    window.addEventListener("online", askForUpdate);
+
+    $("update-reload").addEventListener("click", function () { location.reload(); });
   }
 
   function showInstallHint() {

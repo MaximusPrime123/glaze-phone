@@ -98,8 +98,11 @@ Pages gives the site https by itself, so you set up no certificate. The service
 worker keeps the files on the phone after the first visit, so the app then opens
 with no signal.
 
-When you change a file later, push again. Pages updates in about a minute. The
-phone may keep the old copy for one visit, then fetch the new one.
+When you change a file later, push again. Pages updates in about a minute. Each
+time the app opens, and each time you bring it back to the screen, it asks the
+server whether it has newer files. When it does, the app downloads them and
+shows **A newer version is ready.** with a **Reload** button. Tap **Reload** to
+use the new version. Until then the app keeps working, with or without signal.
 
 ## Getting your desktop recipes across
 
@@ -144,6 +147,7 @@ app.js                       the screen logic
 core/chemistry.js            UMF, Si:Al and COE, ported from the desktop core
 core/recipes.js              saving and loading recipes (no page, no browser)
 core/library.js              which material library is in use, and the way back
+core/update.js               compares the kept files with the server
 core/dbfile.js               reading a desktop .db with sql.js
 data/materials.js            the 87 seeded materials, generated
 vendor/sql-wasm.js, .wasm    SQLite for the browser (sql.js 1.10.3, MIT licence)
@@ -152,7 +156,7 @@ icons/icon-180.png           the Home Screen icon (180x180)
 icons/icon-512.png           the large icon, for the manifest
 .nojekyll                    tells GitHub Pages to serve the files as they are
 manifest.webmanifest         name, colours, standalone display
-sw.js                        the service worker: offline cache
+sw.js                        the service worker: offline cache and update check
 tests/index.html             every check
 tests/fixtures/desktop.db    a small desktop database, for the import checks
 tools/run_tests.py           runs the checks in headless Edge
