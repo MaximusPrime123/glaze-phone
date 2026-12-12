@@ -186,7 +186,13 @@ tbody tr:last-child td { border-bottom: 0; }
   border-bottom: 1px solid var(--line);
 }
 .recipes li:last-child { border-bottom: 0; }
-.recipes button { background: transparent; color: var(--brand); padding: 4px 0; }
+.recipes button { background: transparent; color: var(--brand); padding: 4px 0; text-align: left; }
+.recipe-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.recipe-details {
+  color: var(--muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
 
 .note {
   margin: 0 0 12px;
@@ -213,7 +219,8 @@ tbody tr:last-child td { border-bottom: 0; }
   background: var(--brand-soft);
 }
 
-#export-recipes { width: 100%; margin-bottom: 12px; }
+#export-recipes { width: 100%; margin-bottom: 8px; }
+#copy-recipe { width: 100%; margin-bottom: 12px; }
 
 .note.update button {
   padding: 8px 12px;

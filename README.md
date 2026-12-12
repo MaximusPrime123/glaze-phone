@@ -27,8 +27,12 @@ come across.
   to the computer as a gram recipe, not as the same numbers read as
   percentages. It also carries the recipe's **Notes**, **Tags** and **Batch
   weight** (with its unit, `g`, `kg`, `lb` or `oz`), so one edited here is not
-  blank when the computer reads the file. On an iPhone the file lands in Files,
-  in Downloads.
+  blank when the computer reads the file. Tags are cleaned the way the desktop
+  cleans them (trimmed, lower-case, no repeats, `blue,matte`), so a round trip
+  does not change them. On an iPhone the file lands in Files, in Downloads.
+- The saved list shows each recipe's tags, batch size and the first line of its
+  note. **Copy as text** puts the recipe, its tags, batch size and note on the
+  clipboard.
 - **Storage protection.** The app asks the browser to keep its saved recipes,
   and says so when the browser may clear them.
 - Offline use, once the page has been loaded a first time.
@@ -38,8 +42,8 @@ come across.
 - Firing history, tests, kilns, photos, stock, suppliers and the buy list.
 - Printing, PDF export and Glazy import and export.
 - Deleting a recipe on the phone does not delete it on the desktop.
-- Tags, notes and the batch weight are edited in the top card and travel to the
-  computer. They are not used for anything on the phone itself.
+- Tags, notes and the batch weight are edited in the top card, shown in the
+  saved list and copied with the recipe. The chemistry does not use them.
 
 ## Run it on this computer
 

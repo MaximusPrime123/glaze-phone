@@ -216,6 +216,8 @@
       .sort(function (a, b) { return (b.savedAt || 0) - (a.savedAt || 0); })
       .forEach(function (recipe) {
         var row = document.createElement("li");
+        var text = document.createElement("div");
+        text.className = "recipe-text";
         var button = document.createElement("button");
         button.type = "button";
         button.textContent = recipe.name || "Untitled";
@@ -226,8 +228,18 @@
         /* A gram recipe says so here too, not only on the number. */
         meta.textContent = [recipe.cone, recipe.unit === "grams" ? "grams" : ""]
           .filter(Boolean).join(" · ");
-        row.appendChild(button);
-        row.appendChild(meta);
+        text.appendChild(button);
+        text.appendChild(meta);
+        /* The tags, batch size and first note line, so the list says what
+           each recipe is about without opening it. */
+        var summary = recipes.summaryText(recipe);
+        if (summary) {
+          var details = document.createElement("span");
+          details.className = "recipe-details";
+          details.textContent = summary;
+          text.appendChild(details);
+        }
+        row.appendChild(text);
         list.appendChild(row);
       });
   }
@@ -290,6 +302,9 @@
       items: state.items
     });
     state.id = kept.id;
+    /* Show the tags as they are stored, not with the spaces that were typed. */
+    state.tags = kept.tags;
+    $("tags").value = state.tags;
     $("delete").hidden = false;
     renderRecipeList();
     protectStorage();
@@ -333,6 +348,31 @@
     window.setTimeout(function () { URL.revokeObjectURL(link.href); }, 5000);
     setExportStatus("Sent " + saved.length + " recipe" + (saved.length === 1 ? "" : "s") +
       " as " + name + ". On an iPhone the file is in Files, in Downloads.");
+  }
+
+  /* The open recipe as plain text, for a message or a note app. */
+  function copyRecipeText() {
+    var text = recipes.asText(state);
+    function done() { setExportStatus("Copied the recipe as text.", false); }
+    function fallback() {
+      var area = document.createElement("textarea");
+      area.value = text;
+      area.setAttribute("readonly", "");
+      area.style.position = "fixed";
+      area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.select();
+      var copied = false;
+      try { copied = document.execCommand("copy"); } catch (err) { copied = false; }
+      document.body.removeChild(area);
+      if (copied) done();
+      else setExportStatus("Could not copy. Select the text and copy it by hand.", true);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, fallback);
+    } else {
+      fallback();
+    }
   }
 
   /* Ask the browser not to clear the saved recipes. */
@@ -517,6 +557,7 @@
     });
     $("new-recipe").addEventListener("click", newRecipe);
     $("export-recipes").addEventListener("click", exportRecipes);
+    $("copy-recipe").addEventListener("click", copyRecipeText);
     $("save").addEventListener("click", saveRecipe);
     $("delete").addEventListener("click", deleteRecipe);
     $("restore-materials").addEventListener("click", restoreBuiltIn);

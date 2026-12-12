@@ -33,6 +33,18 @@
     return list;
   }
 
+  /* The same tag rule as the desktop: trim each tag, lower-case it, drop
+     empty and repeated tags, and join them with a comma and no space, so
+     "blue, matte" is stored and sent as "blue,matte" on both sides. */
+  function normalizeTags(tags) {
+    var seen = [];
+    String(tags || "").split(",").forEach(function (tag) {
+      var clean = tag.trim().toLowerCase();
+      if (clean && seen.indexOf(clean) === -1) seen.push(clean);
+    });
+    return seen.join(",");
+  }
+
   function tidy(recipe) {
     var items = (recipe.items || [])
       .filter(function (item) {
@@ -53,7 +65,7 @@
       /* Carried for the computer: a note, a tag list and the batch size travel
          with the recipe so they are not blank when it comes back. */
       notes: String(recipe.notes || "").trim(),
-      tags: String(recipe.tags || "").trim(),
+      tags: normalizeTags(recipe.tags),
       batchWeight: Number(recipe.batchWeight) > 0 ? Number(recipe.batchWeight) : 0,
       batchWeightUnit: String(recipe.batchWeightUnit || "").trim(),
       items: items,
@@ -103,6 +115,51 @@
     return String(total) + (recipe.unit === "grams" ? " g" : "%");
   }
 
+  /* The batch size as the screen shows it: "2000 g", or "" when there is none. */
+  function batchText(recipe) {
+    var weight = Number(recipe.batchWeight) || 0;
+    if (!(weight > 0)) return "";
+    var unit = String(recipe.batchWeightUnit || "").trim() || "g";
+    return String(weight) + " " + unit;
+  }
+
+  /* The short line under a saved recipe: its tags, batch size and the first
+     line of its note, so the list says what the recipe is about. */
+  function summaryText(recipe) {
+    var parts = [];
+    var tags = normalizeTags(recipe.tags);
+    if (tags) parts.push(tags);
+    var batch = batchText(recipe);
+    if (batch) parts.push(batch);
+    var note = String(recipe.notes || "").split(/\r?\n/)[0].trim();
+    if (note) {
+      if (note.length > 60) note = note.slice(0, 57).trim() + "\u2026";
+      parts.push(note);
+    }
+    return parts.join(" \u00b7 ");
+  }
+
+  /* The recipe as plain text, for a message or a note app. */
+  function asText(recipe) {
+    var lines = [String(recipe.name || "Untitled")];
+    var facts = [];
+    var cone = String(recipe.cone || "").trim();
+    if (cone) facts.push(cone);
+    if (recipe.unit === "grams") facts.push("grams");
+    var tags = normalizeTags(recipe.tags);
+    if (tags) facts.push(tags);
+    var batch = batchText(recipe);
+    if (batch) facts.push(batch);
+    if (facts.length) lines.push(facts.join(" \u00b7 "));
+    (recipe.items || []).forEach(function (item) {
+      var unit = recipe.unit === "grams" ? " g" : "%";
+      lines.push("- " + String(item.name || "") + " " + String(Number(item.amount) || 0) + unit);
+    });
+    var note = String(recipe.notes || "").trim();
+    if (note) lines.push("", note);
+    return lines.join("\n");
+  }
+
   global.GlazeRecipes = {
     KEY: KEY,
     all: all,
@@ -110,7 +167,11 @@
     remove: remove,
     find: find,
     tidy: tidy,
+    normalizeTags: normalizeTags,
     baseTotal: baseTotal,
-    baseText: baseText
+    baseText: baseText,
+    batchText: batchText,
+    summaryText: summaryText,
+    asText: asText
   };
 })(window);

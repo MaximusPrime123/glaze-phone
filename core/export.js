@@ -45,7 +45,11 @@
           /* A note, tag list or batch size made on the phone. The
              desktop keeps its own value when a file does not say. */
           notes: String(recipe.notes || ""),
-          tags: String(recipe.tags || ""),
+          /* The desktop stores tags without spaces; send the same text so
+             a round trip does not change it. */
+          tags: global.GlazeRecipes && global.GlazeRecipes.normalizeTags
+            ? global.GlazeRecipes.normalizeTags(recipe.tags)
+            : String(recipe.tags || "").trim(),
           batchWeight: Number(recipe.batchWeight) || 0,
           batchWeightUnit: String(recipe.batchWeightUnit || "").trim(),
           items: (recipe.items || []).map(function (item) {

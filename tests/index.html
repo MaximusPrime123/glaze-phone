@@ -156,6 +156,25 @@
 
     var loaded = window.GlazeRecipes.find(store, saved.id);
     check("the recipe loads again by id", Boolean(loaded) && loaded.name === "Cone 6 Clear");
+    var detail = {
+      tags: " Blue, Matte ", batchWeight: 2000, batchWeightUnit: "g",
+      notes: "Fired well.\nSecond line"
+    };
+    check("the list line shows tags, batch and the first note line",
+      window.GlazeRecipes.summaryText(detail) === "blue,matte \u00b7 2000 g \u00b7 Fired well.",
+      window.GlazeRecipes.summaryText(detail));
+    check("the list line is empty when there is nothing to say",
+      window.GlazeRecipes.summaryText({ items: [] }) === "");
+    var copied = window.GlazeRecipes.asText({
+      name: "Floating Blue", cone: "cone 6", tags: " Blue, Matte ",
+      batchWeight: 2000, batchWeightUnit: "g", notes: "Fired well.",
+      items: [{ name: "Silica", amount: 25 }]
+    });
+    check("the copied text names the recipe", copied.split("\n")[0] === "Floating Blue", copied);
+    check("the copied text carries the tags", copied.indexOf("blue,matte") !== -1, copied);
+    check("the copied text carries the batch", copied.indexOf("2000 g") !== -1, copied);
+    check("the copied text carries the note", copied.indexOf("Fired well.") !== -1, copied);
+
     check("the loaded rows come back as they went in",
       loaded.items.length === 2 && loaded.items[1].name === "Cobalt Oxide");
 
@@ -172,7 +191,11 @@
       batchWeight: 1500, batchWeightUnit: "kg", items: []
     });
     check("a saved recipe keeps its note", kept_extra.notes === "Fired well", kept_extra.notes);
-    check("and its tags", kept_extra.tags === "blue, matte", kept_extra.tags);
+    check("and its tags, written the desktop's way", kept_extra.tags === "blue,matte", kept_extra.tags);
+    check("the tag rule trims, lower-cases and drops repeats",
+      window.GlazeRecipes.normalizeTags(" Blue, Matte ,,blue ") === "blue,matte",
+      window.GlazeRecipes.normalizeTags(" Blue, Matte ,,blue "));
+    check("no tags is an empty string", window.GlazeRecipes.normalizeTags("  , ") === "");
     check("and its batch",
       kept_extra.batchWeight === 1500 && kept_extra.batchWeightUnit === "kg",
       JSON.stringify([kept_extra.batchWeight, kept_extra.batchWeightUnit]));
@@ -252,7 +275,13 @@
         batchWeight: 2000, batchWeightUnit: "g", items: [] }
     ], "builtin")).recipes[0];
     check("the file carries the note", carried.notes === "Fired well", carried.notes);
-    check("the file carries the tags", carried.tags === "blue, matte", carried.tags);
+    check("the file carries the tags, written the desktop's way",
+      carried.tags === "blue,matte", carried.tags);
+    var spaced_tags = JSON.parse(window.GlazeExport.build([
+      { tags: " Blue,  Matte ", items: [] }
+    ], "builtin")).recipes[0];
+    check("the file fixes tags typed with spaces",
+      spaced_tags.tags === "blue,matte", spaced_tags.tags);
     check("the file carries the batch weight",
       carried.batchWeight === 2000 && carried.batchWeightUnit === "g",
       JSON.stringify([carried.batchWeight, carried.batchWeightUnit]));
