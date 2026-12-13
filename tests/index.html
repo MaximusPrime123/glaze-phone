@@ -90,6 +90,13 @@
     check("case and spaces around the name do not matter",
       window.GlazeMatch.find(small, "  silica 400 MESH ").name === "Silica");
     check("an unknown name finds nothing", window.GlazeMatch.find(small, "Silica 999 mesh") === null);
+    var oneAliased = [{ name: "Silica", aliases: ["Quartz", "Silica 400 mesh"] }];
+    check("the suggestions list the own name, then the other names",
+      window.GlazeMatch.names(oneAliased).join("|") === "Silica|Quartz|Silica 400 mesh");
+    check("a name written twice is suggested once",
+      window.GlazeMatch.names([{ name: "Silica", aliases: ["quartz", "Quartz"] }]).length === 2);
+    check("the built-in suggestions offer the mesh names",
+      window.GlazeMatch.names(window.GLAZE_MATERIALS).indexOf("Silica 400 mesh") !== -1);
     check("the built-in Silica answers to its mesh names",
       window.GlazeMatch.find(window.GlazeMatch.index(window.GLAZE_MATERIALS),
         "Silica 200 mesh").name === "Silica");

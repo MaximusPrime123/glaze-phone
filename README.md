@@ -18,7 +18,8 @@ come across.
   file again updates those recipes instead of making copies.
 - The 89 seeded materials, searchable, until a database is chosen.
 - A row can name a material by any of its other names. `Silica 400 mesh`
-  counts as `Silica`, as it does in the desktop app.
+  counts as `Silica`, and the suggestions offer every name a material
+  answers to, as the desktop does.
 - A recipe: name, cone, material rows with amounts, and additions.
 - The chemistry: as-fired oxide percentages, the unity formula, Si:Al and the
   COE estimate. The numbers match the desktop app.

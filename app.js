@@ -36,12 +36,12 @@
   function setMaterials(list) {
     materials = list || [];
     byName = window.GlazeMatch.index(materials);
-    var names = $("material-names");
-    names.textContent = "";
-    materials.forEach(function (material) {
+    var list = $("material-names");
+    list.textContent = "";
+    window.GlazeMatch.names(materials).forEach(function (name) {
       var option = document.createElement("option");
-      option.value = material.name;
-      names.appendChild(option);
+      option.value = name;
+      list.appendChild(option);
     });
   }
 

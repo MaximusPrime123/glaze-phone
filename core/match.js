@@ -11,25 +11,42 @@
 (function (global) {
   "use strict";
 
-  function key(name) {
-    return String(name || "").trim().toLowerCase();
-  }
-
-  /* {name or alias: material}; the first name wins a clash. */
-  function index(list) {
-    var map = {};
+  /* Calls visit(text, material) for every name the library answers to. */
+  function each(list, visit) {
     (list || []).forEach(function (material) {
       [material.name].concat(material.aliases || []).forEach(function (name) {
-        var k = key(name);
-        if (k && !map[k]) map[k] = material;
+        var text = String(name || "").trim();
+        if (text) visit(text, material);
       });
+    });
+  }
+
+  /* {lower-case name: material}; the first name wins a clash. */
+  function index(list) {
+    var map = {};
+    each(list, function (text, material) {
+      var k = text.toLowerCase();
+      if (!map[k]) map[k] = material;
     });
     return map;
   }
 
-  function find(map, name) {
-    return map[key(name)] || null;
+  /* Every name the library answers to, once each, in library order. */
+  function names(list) {
+    var strings = [];
+    var seen = {};
+    each(list, function (text) {
+      var k = text.toLowerCase();
+      if (seen[k]) return;
+      seen[k] = true;
+      strings.push(text);
+    });
+    return strings;
   }
 
-  global.GlazeMatch = { index: index, find: find };
+  function find(map, name) {
+    return map[String(name || "").trim().toLowerCase()] || null;
+  }
+
+  global.GlazeMatch = { index: index, names: names, find: find };
 })(window);
