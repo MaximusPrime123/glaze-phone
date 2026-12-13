@@ -26,6 +26,7 @@
   <script src="../core/recipes.js"></script>
   <script src="../core/library.js"></script>
   <script src="../core/export.js"></script>
+  <script src="../core/match.js"></script>
   <script src="../core/update.js"></script>
   <script src="../vendor/sql-wasm.js"></script>
   <script src="../core/dbfile.js"></script>
@@ -78,6 +79,20 @@
     check("the gum solution a book names is in the library",
       Boolean(byName["CMC (Gum Solution)"]) &&
       Object.keys(byName["CMC (Gum Solution)"].oxide_analysis).length === 0);
+    var small = window.GlazeMatch.index([
+      { name: "Silica", aliases: ["Quartz", "Silica 400 mesh"] },
+      { name: "Custer Feldspar", aliases: [] }
+    ]);
+    check("a name finds its material",
+      window.GlazeMatch.find(small, "Custer Feldspar").name === "Custer Feldspar");
+    check("another name finds the same material",
+      window.GlazeMatch.find(small, "Silica 400 mesh").name === "Silica");
+    check("case and spaces around the name do not matter",
+      window.GlazeMatch.find(small, "  silica 400 MESH ").name === "Silica");
+    check("an unknown name finds nothing", window.GlazeMatch.find(small, "Silica 999 mesh") === null);
+    check("the built-in Silica answers to its mesh names",
+      window.GlazeMatch.find(window.GlazeMatch.index(window.GLAZE_MATERIALS),
+        "Silica 200 mesh").name === "Silica");
     check("a material carries its oxide analysis",
       Boolean(byName["Custer Feldspar"]) && close(byName["Custer Feldspar"].oxide_analysis.SiO2, 71.4, 1e-9));
 
@@ -412,6 +427,8 @@
       inList(shell, "SHELL", "./core/export.js"));
     check("and the update check looks at it too",
       inList(shell, "WATCHED", "./core/export.js"));
+    check("the name matcher is kept on the phone", inList(shell, "SHELL", "./core/match.js"));
+    check("and the update check looks at it", inList(shell, "WATCHED", "./core/match.js"));
 
     check("a name used once is not a repeat", window.GlazeExport.repeats(
       { items: [{ name: "Silica", amount: 100, isAddition: false }] }).length === 0);

@@ -35,8 +35,7 @@
 
   function setMaterials(list) {
     materials = list || [];
-    byName = {};
-    materials.forEach(function (material) { byName[material.name] = material; });
+    byName = window.GlazeMatch.index(materials);
     var names = $("material-names");
     names.textContent = "";
     materials.forEach(function (material) {
@@ -77,7 +76,7 @@
     var items = [];
     var missing = [];
     state.items.forEach(function (item) {
-      var material = byName[item.name];
+      var material = window.GlazeMatch.find(byName, item.name);
       if (!material) {
         if (String(item.name || "").trim()) missing.push(String(item.name).trim());
         return;
