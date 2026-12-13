@@ -1,7 +1,7 @@
 """
 Write data/materials.js from the desktop project's seed materials.
 
-The phone app has no database yet, so its material library is a copy of the 87
+The phone app has no database yet, so its material library is a copy of the
 seeded materials the desktop app starts with. Run this after the seed data
 changes, from either project:
 

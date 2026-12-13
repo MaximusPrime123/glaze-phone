@@ -3,7 +3,7 @@
  * and a way to bring the desktop database across.
  *
  * Nothing leaves the phone. Recipes, the open draft and an imported material
- * library live in localStorage. The starting library is the desktop app's 87
+ * library live in localStorage. The starting library is the desktop app's 89
  * seeded materials (data/materials.js); a desktop database replaces it.
  */
 (function () {
@@ -62,7 +62,7 @@
     $("restore-materials").hidden = inUse.source !== "database";
   }
 
-  /* Back to the 87 built-in materials. The imported list is only a copy. */
+  /* Back to the built-in materials. The imported list is only a copy. */
   function restoreBuiltIn() {
     var restored = library.clear(store);
     setMaterials(restored.list);

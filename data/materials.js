@@ -185,6 +185,18 @@ window.GLAZE_MATERIALS = [
     "loi": null
   },
   {
+    "name": "CMC (Gum Solution)",
+    "aliases": [
+      "CMC",
+      "CMC Gum",
+      "Gum Solution",
+      "Carboxymethyl Cellulose"
+    ],
+    "category": "other",
+    "oxide_analysis": {},
+    "loi": null
+  },
+  {
     "name": "Cobalt Blue Stain",
     "aliases": [
       "Mason 6300 series"
@@ -630,6 +642,20 @@ window.GLAZE_MATERIALS = [
     "loi": 0.7
   },
   {
+    "name": "Kyanite",
+    "aliases": [
+      "Kyanite 48",
+      "Kyanite 100",
+      "Kyanite 200"
+    ],
+    "category": "other",
+    "oxide_analysis": {
+      "Al2O3": 62.9,
+      "SiO2": 37.1
+    },
+    "loi": 0.0
+  },
+  {
     "name": "Lithium Carbonate",
     "aliases": [
       "Li2CO3"
@@ -746,7 +772,8 @@ window.GLAZE_MATERIALS = [
     "name": "OM4 Ball Clay",
     "aliases": [
       "Old Mine 4",
-      "OM #4"
+      "OM #4",
+      "OM4"
     ],
     "category": "clay",
     "oxide_analysis": {
@@ -939,7 +966,8 @@ window.GLAZE_MATERIALS = [
   {
     "name": "Talc",
     "aliases": [
-      "Magnesium Silicate"
+      "Magnesium Silicate",
+      "French Talc"
     ],
     "category": "flux",
     "oxide_analysis": {

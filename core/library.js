@@ -1,7 +1,7 @@
 /*
  * Which material library the app is using.
  *
- * Two are possible: the 87 built-in materials (data/materials.js) and the ones
+ * Two are possible: the built-in materials (data/materials.js) and the ones
  * read from a chosen desktop database. The chosen one is a copy kept in the
  * store, so it survives a reload. Nothing is lost by choosing one: `clear`
  * goes back to the built-in list, and the built-in list is never overwritten.

@@ -14,9 +14,9 @@ come across.
   `data` folder, and the app reads it: all materials with their oxide analyses,
   and every recipe with its amounts. It asks before your materials are
   replaced, adds the recipes to the saved list, and offers **Use the built-in
-  materials again** so the 87 built-in ones are never lost. Choosing the same
+  materials again** so the built-in ones are never lost. Choosing the same
   file again updates those recipes instead of making copies.
-- The 87 seeded materials, searchable, until a database is chosen.
+- The 89 seeded materials, searchable, until a database is chosen.
 - A recipe: name, cone, material rows with amounts, and additions.
 - The chemistry: as-fired oxide percentages, the unity formula, Si:Al and the
   COE estimate. The numbers match the desktop app.
@@ -170,7 +170,7 @@ core/recipes.js              saving and loading recipes (no page, no browser)
 core/library.js              which material library is in use, and the way back
 core/update.js               compares the kept files with the server
 core/dbfile.js               reading a desktop .db with sql.js
-data/materials.js            the 87 seeded materials, generated
+data/materials.js            the 89 seeded materials, generated
 vendor/sql-wasm.js, .wasm    SQLite for the browser (sql.js 1.10.3, MIT licence)
 vendor/README.md             where that library comes from
 icons/icon-180.png           the Home Screen icon (180x180)
