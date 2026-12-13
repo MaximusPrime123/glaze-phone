@@ -337,6 +337,12 @@
       { name: "Two", items: [{ name: "Silica", amount: 50, isAddition: false }] }
     ]).length === 2);
     check("an empty list asks nothing", window.GlazeExport.problems([]).length === 0);
+    check("a draft with no name is judged the same way",
+      window.GlazeExport.problems([{ name: "", unit: "percent", items: [
+        { name: "Silica", amount: 60, isAddition: false }] }])[0] ===
+      "\"Untitled\" adds up to 60 %, not 100 %. Check the amounts.",
+      window.GlazeExport.problems([{ name: "", unit: "percent", items: [
+        { name: "Silica", amount: 60, isAddition: false }] }]).join(" "));
     check("a row with no amount is not a row", window.GlazeExport.problems([
       { name: "Blank", items: [{ name: "Silica", amount: 0, isAddition: false }] }
     ]).length === 0);

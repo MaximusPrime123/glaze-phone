@@ -103,6 +103,9 @@
     if (looked.missing.length) {
       warnings.push("Not in the library, so left out: " + looked.missing.join(", ") + ".");
     }
+    /* The two checks the export makes, said while the recipe is typed, so a
+       repeat or a short total is fixed before the recipe is saved. */
+    warnings = warnings.concat(window.GlazeExport.problems([state]));
     var box = $("warnings");
     box.hidden = warnings.length === 0;
     box.textContent = warnings.join(" ");
