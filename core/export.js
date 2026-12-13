@@ -23,6 +23,65 @@
       "-" + pad(date.getDate()) + ".json";
   }
 
+  /* The desktop keeps one row per material and expects a percent recipe's
+     base rows to read 100. It has to settle both before it writes a recipe,
+     so the phone says so first and the file can be fixed at its source. The
+     same 0.5 allowance the desktop uses, so the two agree on "close enough". */
+  var TOLERANCE = 0.5;
+
+  function basePercent(recipe) {
+    var total = 0;
+    (recipe.items || []).forEach(function (item) {
+      var amount = Number(item.amount) || 0;
+      if (!item.isAddition && amount > 0) total += amount;
+    });
+    return total;
+  }
+
+  /* What the desktop would have to settle, one sentence per problem. A row
+     with no name or no amount is not a row on the screen, so it is skipped
+     here as the save skips it. */
+  function problems(list) {
+    var lines = [];
+    (list || []).forEach(function (recipe) {
+      var name = String(recipe.name || "").trim() || "Untitled";
+      var counts = {};
+      var order = [];
+      (recipe.items || []).forEach(function (item) {
+        var key = String(item.name || "").trim();
+        if (!key || !(Number(item.amount) > 0)) return;
+        if (!counts[key]) {
+          counts[key] = 1;
+          order.push(key);
+        } else {
+          counts[key] += 1;
+        }
+      });
+      order.forEach(function (key) {
+        if (counts[key] < 2) return;
+        lines.push("\"" + name + "\" writes " + key +
+          " twice. Remove one of the two rows.");
+      });
+      if (recipe.unit === "grams") return;
+      var total = basePercent(recipe);
+      if (total <= 0 || Math.abs(total - 100) <= TOLERANCE) return;
+      lines.push("\"" + name + "\" adds up to " + Math.round(total * 10) / 10 +
+        " %, not 100 %. Check the amounts.");
+    });
+    return lines;
+  }
+
+  /* The question the phone asks before it exports, or "" when the file is
+     ready. One place builds the words, so the screen and the tests agree. */
+  function question(list) {
+    var lines = problems(list);
+    if (!lines.length) return "";
+    var lead = lines.length === 1
+      ? "One recipe needs a fix before export:"
+      : lines.length + " recipes need a fix before export:";
+    return lead + "\n\n" + lines.join("\n") + "\n\nExport anyway?";
+  }
+
   /* The text of the file. `source` is "database" or "builtin". */
   function build(list, source, when) {
     var date = when || new Date();
@@ -68,6 +127,8 @@
     FORMAT: FORMAT,
     VERSION: VERSION,
     build: build,
-    filename: filename
+    filename: filename,
+    problems: problems,
+    question: question
   };
 })(window);

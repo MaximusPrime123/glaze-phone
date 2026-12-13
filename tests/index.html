@@ -288,6 +288,73 @@
     check("a recipe with none of them still writes them",
       JSON.parse(window.GlazeExport.build([{ items: [] }], "builtin")).recipes[0].notes === "");
 
+    /* ---------- a recipe that needs a fix before export ---------- */
+
+    head("== a recipe that needs a fix before export ==");
+    var twice = window.GlazeExport.problems([
+      { name: "Twice Glaze", items: [
+        { name: "Silica", amount: 25, isAddition: false },
+        { name: "Silica", amount: 75, isAddition: false }] }
+    ]);
+    check("a repeated material is named, with what to do",
+      twice.length === 1 &&
+      twice[0] === "\"Twice Glaze\" writes Silica twice. Remove one of the two rows.",
+      twice.join(" "));
+    var short = window.GlazeExport.problems([
+      { name: "Loose Glaze", items: [
+        { name: "Silica", amount: 60, isAddition: false },
+        { name: "EPK Kaolin", amount: 37, isAddition: false }] }
+    ]);
+    check("a short total is named with its number",
+      short.length === 1 &&
+      short[0] === "\"Loose Glaze\" adds up to 97 %, not 100 %. Check the amounts.",
+      short.join(" "));
+    check("a whole recipe asks nothing", window.GlazeExport.problems([
+      { name: "Fine", items: [
+        { name: "Silica", amount: 98, isAddition: false },
+        { name: "EPK Kaolin", amount: 2, isAddition: false },
+        { name: "Cobalt Oxide", amount: 5, isAddition: true }] }
+    ]).length === 0);
+    check("an addition is not counted in the total", window.GlazeExport.problems([
+      { name: "Added", items: [
+        { name: "Silica", amount: 100, isAddition: false },
+        { name: "Cobalt Oxide", amount: 5, isAddition: true }] }
+    ]).length === 0);
+    check("a grams recipe has no 100 to add up to", window.GlazeExport.problems([
+      { unit: "grams", name: "Gram", items: [
+        { name: "Silica", amount: 250, isAddition: false }] }
+    ]).length === 0);
+    check("a miss the desktop allows asks nothing", window.GlazeExport.problems([
+      { name: "Near", items: [{ name: "Silica", amount: 99.6, isAddition: false }] }
+    ]).length === 0);
+    check("one recipe with both problems gets both lines", window.GlazeExport.problems([
+      { name: "Both", items: [
+        { name: "Silica", amount: 20, isAddition: false },
+        { name: "Silica", amount: 5, isAddition: false }] }
+    ]).length === 2);
+    check("two recipes each name their own problem", window.GlazeExport.problems([
+      { name: "One", items: [{ name: "Silica", amount: 60, isAddition: false }] },
+      { name: "Two", items: [{ name: "Silica", amount: 50, isAddition: false }] }
+    ]).length === 2);
+    check("an empty list asks nothing", window.GlazeExport.problems([]).length === 0);
+    check("a row with no amount is not a row", window.GlazeExport.problems([
+      { name: "Blank", items: [{ name: "Silica", amount: 0, isAddition: false }] }
+    ]).length === 0);
+
+    check("a ready file asks no question", window.GlazeExport.question([]) === "");
+    check("a problem is put as a question, by name",
+      window.GlazeExport.question([{ name: "Short", items: [
+        { name: "Silica", amount: 60, isAddition: false }] }]) ===
+      "One recipe needs a fix before export:\n\n" +
+      "\"Short\" adds up to 60 %, not 100 %. Check the amounts.\n\nExport anyway?",
+      window.GlazeExport.question([{ name: "Short", items: [
+        { name: "Silica", amount: 60, isAddition: false }] }]));
+    check("two problems are counted in the question",
+      window.GlazeExport.question([
+        { name: "A", items: [{ name: "Silica", amount: 50, isAddition: false }] },
+        { name: "B", items: [{ name: "Silica", amount: 50, isAddition: false }] }
+      ]).indexOf("2 recipes need a fix before export:") === 0);
+
     /* ---------- a newer version on the server ---------- */
 
     head("== a newer version on the server ==");
@@ -308,6 +375,34 @@
       window.GlazeUpdate.changed(watched,
         { "./app.js": "not kept", "./app.css": "b" },
         { "./app.js": "a", "./app.css": "b" }).join(",") === "./app.js");
+
+    /* The export warning lives in app.js and core/export.js. Both files must
+       be in the worker's two lists, or a phone that already holds the app
+       never reads the new words, even after the server has them. */
+    var shell = null;
+    try {
+      var request = new XMLHttpRequest();
+      request.open("GET", "../sw.js", false);
+      request.send(null);
+      shell = request.status === 200 ? request.responseText : null;
+    } catch (err) {
+      shell = null;
+    }
+    function inList(source, listName, url) {
+      if (!source) return false;
+      var start = source.indexOf(listName);
+      if (start < 0) return false;
+      var end = source.indexOf("];", start);
+      if (end < 0) return false;
+      return source.slice(start, end).indexOf('"' + url + '"') >= 0;
+    }
+    check("the worker's file lists can be read", shell !== null);
+    check("the screen's file is kept on the phone", inList(shell, "SHELL", "./app.js"));
+    check("and the update check looks at it", inList(shell, "WATCHED", "./app.js"));
+    check("the export warning file is kept on the phone",
+      inList(shell, "SHELL", "./core/export.js"));
+    check("and the update check looks at it too",
+      inList(shell, "WATCHED", "./core/export.js"));
 
     /* ---------- the desktop database ---------- */
 

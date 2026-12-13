@@ -336,6 +336,13 @@
       setExportStatus("There are no saved recipes yet. Save one first.", true);
       return;
     }
+    /* The desktop settles a repeat and a short total before it writes a
+       recipe. Say so here, while the recipe is still easy to change. */
+    var question = window.GlazeExport.question(saved);
+    if (question && !window.confirm(question)) {
+      setExportStatus("Export stopped. " + window.GlazeExport.problems(saved).join(" "), true);
+      return;
+    }
     var now = new Date();
     var name = window.GlazeExport.filename(now);
     var text = window.GlazeExport.build(saved, library.current(store).source, now);

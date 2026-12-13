@@ -29,7 +29,11 @@ come across.
   weight** (with its unit, `g`, `kg`, `lb` or `oz`), so one edited here is not
   blank when the computer reads the file. Tags are cleaned the way the desktop
   cleans them (trimmed, lower-case, no repeats, `blue,matte`), so a round trip
-  does not change them. On an iPhone the file lands in Files, in Downloads.
+  does not change them. Before it writes the file it checks every saved
+  recipe: a material written twice, or a percent recipe whose base rows do
+  not add up to 100, is named, and the export asks before it goes on, so the
+  file can be right before it reaches the computer. On an iPhone the file
+  lands in Files, in Downloads.
 - The saved list shows each recipe's tags, batch size and the first line of its
   note. **Copy as text** puts the recipe, its tags, batch size and note on the
   clipboard.
