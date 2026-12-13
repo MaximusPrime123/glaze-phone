@@ -298,7 +298,7 @@
     ]);
     check("a repeated material is named, with what to do",
       twice.length === 1 &&
-      twice[0] === "\"Twice Glaze\" writes Silica twice. Remove one of the two rows.",
+      twice[0] === "\"Twice Glaze\" writes Silica twice. Add the amounts into one row, or remove one of the rows.",
       twice.join(" "));
     var short = window.GlazeExport.problems([
       { name: "Loose Glaze", items: [
@@ -409,6 +409,45 @@
       inList(shell, "SHELL", "./core/export.js"));
     check("and the update check looks at it too",
       inList(shell, "WATCHED", "./core/export.js"));
+
+    check("a name used once is not a repeat", window.GlazeExport.repeats(
+      { items: [{ name: "Silica", amount: 100, isAddition: false }] }).length === 0);
+    check("a name used twice is a repeat", window.GlazeExport.repeats(
+      { items: [{ name: "Silica", amount: 25, isAddition: false },
+                { name: "Silica", amount: 5, isAddition: false }] }).join(",") === "Silica");
+
+    var mergeStore = fakeStore();
+    var doubled = window.GlazeRecipes.save(mergeStore, {
+      name: "Doubled", items: [
+        { name: "Silica", amount: 25, isAddition: false },
+        { name: "EPK Kaolin", amount: 20, isAddition: false },
+        { name: "Silica", amount: 5, isAddition: false }]
+    });
+    var mergedItems = window.GlazeRecipes.mergeItems(doubled.items, "Silica");
+    check("the two amounts become one row",
+      mergedItems.length === 2 && mergedItems[0].name === "Silica" &&
+      mergedItems[0].amount === 30, JSON.stringify(mergedItems));
+    check("the row keeps the first place, and the others stay where they were",
+      mergedItems[1].name === "EPK Kaolin", JSON.stringify(mergedItems));
+    check("a row that was not an addition stays a base row",
+      mergedItems[0].isAddition === false);
+    check("two additions stay an addition",
+      window.GlazeRecipes.mergeItems([
+        { name: "Cobalt Oxide", amount: 1, isAddition: true },
+        { name: "Cobalt Oxide", amount: 2, isAddition: true }], "Cobalt Oxide")
+        [0].isAddition === true);
+    check("a name with spaces around it merges too",
+      window.GlazeRecipes.mergeItems([
+        { name: "Silica ", amount: 25, isAddition: false },
+        { name: "Silica", amount: 5, isAddition: false }], "Silica")
+        .length === 1);
+    check("a name used once has nothing to merge",
+      window.GlazeRecipes.mergeItems(doubled.items, "EPK Kaolin") === null);
+    var mergedOnce = { name: "Doubled", unit: "percent", items: mergedItems };
+    check("the merged recipe no longer names a repeat",
+      window.GlazeExport.problems([mergedOnce]).length === 1 &&
+      window.GlazeExport.problems([mergedOnce])[0].indexOf("writes") < 0,
+      window.GlazeExport.problems([mergedOnce]).join(" "));
 
     /* ---------- the desktop database ---------- */
 

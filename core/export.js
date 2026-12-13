@@ -38,29 +38,33 @@
     return total;
   }
 
-  /* What the desktop would have to settle, one sentence per problem. A row
+  /* The names a recipe lists more than once, in the order they appear. A row
      with no name or no amount is not a row on the screen, so it is skipped
      here as the save skips it. */
+  function repeats(recipe) {
+    var counts = {};
+    var order = [];
+    (recipe.items || []).forEach(function (item) {
+      var key = String(item.name || "").trim();
+      if (!key || !(Number(item.amount) > 0)) return;
+      if (!counts[key]) {
+        counts[key] = 1;
+        order.push(key);
+      } else {
+        counts[key] += 1;
+      }
+    });
+    return order.filter(function (key) { return counts[key] > 1; });
+  }
+
+  /* What the desktop would have to settle, one sentence per problem. */
   function problems(list) {
     var lines = [];
     (list || []).forEach(function (recipe) {
       var name = String(recipe.name || "").trim() || "Untitled";
-      var counts = {};
-      var order = [];
-      (recipe.items || []).forEach(function (item) {
-        var key = String(item.name || "").trim();
-        if (!key || !(Number(item.amount) > 0)) return;
-        if (!counts[key]) {
-          counts[key] = 1;
-          order.push(key);
-        } else {
-          counts[key] += 1;
-        }
-      });
-      order.forEach(function (key) {
-        if (counts[key] < 2) return;
+      repeats(recipe).forEach(function (key) {
         lines.push("\"" + name + "\" writes " + key +
-          " twice. Remove one of the two rows.");
+          " twice. Add the amounts into one row, or remove one of the rows.");
       });
       if (recipe.unit === "grams") return;
       var total = basePercent(recipe);
@@ -128,6 +132,7 @@
     VERSION: VERSION,
     build: build,
     filename: filename,
+    repeats: repeats,
     problems: problems,
     question: question
   };

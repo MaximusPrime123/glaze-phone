@@ -106,6 +106,7 @@
     /* The two checks the export makes, said while the recipe is typed, so a
        repeat or a short total is fixed before the recipe is saved. */
     warnings = warnings.concat(window.GlazeExport.problems([state]));
+    renderFixes();
     var box = $("warnings");
     box.hidden = warnings.length === 0;
     box.textContent = warnings.join(" ");
@@ -192,6 +193,33 @@
       row.appendChild(remove);
       rows.appendChild(row);
     });
+  }
+
+  /* One button for each material listed twice, so the two amounts can be
+     added into one row without deleting a row and retyping its amount. */
+  function renderFixes() {
+    var box = $("fixes");
+    box.textContent = "";
+    window.GlazeExport.repeats(state).forEach(function (name) {
+      var button = document.createElement("button");
+      button.type = "button";
+      button.className = "ghost";
+      button.textContent = "Add the amounts into one row";
+      button.setAttribute("aria-label",
+        "Add the amounts for " + name + " into one row");
+      button.addEventListener("click", function () { mergeRow(name); });
+      box.appendChild(button);
+    });
+    box.hidden = !box.children.length;
+  }
+
+  function mergeRow(name) {
+    var items = recipes.mergeItems(state.items, name);
+    if (!items) return;
+    state.items = items;
+    saveDraft();
+    renderRows();
+    renderNumbers();
   }
 
   function addItem(name) {

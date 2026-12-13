@@ -100,6 +100,31 @@
     return null;
   }
 
+  /* One row for a material listed twice: the amounts added, in the place of
+     the first row, with the other rows where they were. It stays an addition
+     only when every one of them was. Null when the name is used once, so a
+     press with nothing to merge changes nothing. */
+  function mergeItems(items, name) {
+    var key = String(name || "");
+    var uses = 0;
+    var row = null;
+    var rows = [];
+    (items || []).forEach(function (item) {
+      if (String(item.name || "").trim() !== key) {
+        rows.push(item);
+        return;
+      }
+      uses += 1;
+      if (!row) {
+        row = { name: key, amount: 0, isAddition: true };
+        rows.push(row);
+      }
+      row.amount += Number(item.amount) || 0;
+      row.isAddition = row.isAddition && Boolean(item.isAddition);
+    });
+    return uses < 2 ? null : rows;
+  }
+
   /* The base weight of a recipe: additions sit on top of it, as on a card. */
   function baseTotal(recipe) {
     var total = 0;
@@ -167,6 +192,7 @@
     remove: remove,
     find: find,
     tidy: tidy,
+    mergeItems: mergeItems,
     normalizeTags: normalizeTags,
     baseTotal: baseTotal,
     baseText: baseText,
