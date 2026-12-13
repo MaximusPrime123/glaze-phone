@@ -875,7 +875,9 @@ window.GLAZE_MATERIALS = [
     "aliases": [
       "Flint",
       "Quartz",
-      "Silica 325 mesh"
+      "Silica 325 mesh",
+      "Silica 200 mesh",
+      "Silica 400 mesh"
     ],
     "category": "silica",
     "oxide_analysis": {
