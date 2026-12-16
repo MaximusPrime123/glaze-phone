@@ -360,6 +360,15 @@
 
   function deleteRecipe() {
     if (!state.id) return;
+    var records = firings.forRecipe(store, state.id);
+    if (records.length) {
+      var photoCount = records.filter(function (record) { return Boolean(record.photoId); }).length;
+      var question = "Delete this saved recipe with " + records.length +
+        " firing result" + (records.length === 1 ? "" : "s") +
+        (photoCount ? " and " + photoCount + " photo" + (photoCount === 1 ? "" : "s") : "") +
+        "? This cannot be undone.";
+      if (!window.confirm(question)) return;
+    }
     var removedFirings = firings.removeRecipe(store, state.id);
     removedFirings.forEach(function (record) {
       if (record.photoId) photos.remove(record.photoId).catch(function () { /* gone already */ });

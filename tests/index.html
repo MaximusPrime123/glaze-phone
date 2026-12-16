@@ -482,6 +482,103 @@
       });
     }
 
+    /* Load the real screen on a saved recipe that has a firing result and
+       a photo. Check that Delete asks first, and that Cancel keeps all three. */
+    function runRecipeDeleteUiChecks() {
+      clearPhoneStorage(localStorage);
+      var saved = window.GlazeRecipes.save(localStorage, {
+        name: "Kiln Test", cone: "cone 6", unit: "percent",
+        items: [{ name: "Silica", amount: 100, isAddition: false }]
+      });
+      localStorage.setItem("phone-glaze-draft-v1", JSON.stringify({
+        id: saved.id, name: saved.name, cone: saved.cone, unit: "percent",
+        notes: "", tags: "", batchWeight: 0, batchWeightUnit: "g",
+        items: saved.items
+      }));
+      var photoId = "f-delete-photo";
+      var photoData = "data:image/jpeg;base64,QUJD";
+      window.GlazeFirings.add(localStorage, {
+        id: "f-delete", recipeId: saved.id, date: "2026-12-15",
+        cone: "cone 6", photoId: photoId, photoName: "tile.jpg"
+      });
+      return window.GlazePhotos.put(photoId, photoData).then(function () {
+        return new Promise(function (resolve) {
+          var frame = document.createElement("iframe");
+          frame.hidden = true;
+          frame.src = "../index.html";
+          var settled = false;
+          var limit = window.setTimeout(function () {
+            if (settled) return;
+            settled = true;
+            check("the phone screen loads for the recipe delete checks", false,
+              "the frame did not load in time");
+            resolve();
+          }, 8000);
+          function done() {
+            if (settled) return;
+            settled = true;
+            window.clearTimeout(limit);
+            resolve();
+          }
+          frame.onload = function () {
+            if (settled) return;
+            var win = frame.contentWindow;
+            var doc = frame.contentDocument;
+            var calls = [];
+            var answer = false;
+            win.confirm = function (message) {
+              calls.push(String(message));
+              return answer;
+            };
+            head("== deleting a recipe with firing results on the phone screen ==");
+            waitFor(function () {
+              var img = doc.querySelector(".firing-item .firing-photo");
+              return Boolean(img) && img.hidden === false;
+            }, "the saved recipe shows its firing result and photo").then(function (shown) {
+              if (!shown) return;
+              var question = "Delete this saved recipe with 1 firing result and 1 photo? This cannot be undone.";
+              answer = false;
+              doc.getElementById("delete").click();
+              check("deleting a recipe with firing results asks before it deletes anything",
+                calls.length === 1 && calls[0] === question, calls[0]);
+              check("Cancel keeps the saved recipe and its firing result",
+                Boolean(window.GlazeRecipes.find(win.localStorage, saved.id)) &&
+                window.GlazeFirings.forRecipe(win.localStorage, saved.id).length === 1 &&
+                doc.getElementById("delete").hidden === false);
+              return win.GlazePhotos.get(photoId).then(function (kept) {
+                check("Cancel keeps the photo too", kept === photoData, String(kept).slice(0, 40));
+                answer = true;
+                doc.getElementById("delete").click();
+                check("Confirm removes the saved recipe and its firing result",
+                  window.GlazeRecipes.find(win.localStorage, saved.id) === null &&
+                  window.GlazeFirings.forRecipe(win.localStorage, saved.id).length === 0 &&
+                  doc.getElementById("delete").hidden === true);
+                return new Promise(function (wait) { win.setTimeout(wait, 100); })
+                  .then(function () { return win.GlazePhotos.get(photoId); })
+                  .then(function (gone) {
+                    check("Confirm removes the photo too", gone === null, String(gone));
+                  });
+              });
+            }).then(function () {
+              clearPhoneStorage(win.localStorage);
+              return win.GlazePhotos.remove(photoId);
+            }).then(function () {
+              if (frame.parentNode) frame.parentNode.removeChild(frame);
+              done();
+            }).catch(function (err) {
+              check("the recipe delete screen checks finish", false,
+                String(err && err.message ? err.message : err));
+              clearPhoneStorage(win.localStorage);
+              win.GlazePhotos.remove(photoId);
+              if (frame.parentNode) frame.parentNode.removeChild(frame);
+              done();
+            });
+          };
+          document.body.appendChild(frame);
+        });
+      });
+    }
+
     var byName = {};
     (window.GLAZE_MATERIALS || []).forEach(function (material) { byName[material.name] = material; });
 
@@ -1199,6 +1296,7 @@
       .then(runRecipeImportUiChecks)
       .then(runWeighModeUiChecks)
       .then(runFiringUiChecks)
+      .then(runRecipeDeleteUiChecks)
       .catch(function (err) {
         check("the screen checks finish", false,
           String(err && err.message ? err.message : err));
