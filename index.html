@@ -84,6 +84,7 @@
         <datalist id="material-names"></datalist>
         <button id="add" type="button">Add</button>
       </div>
+      <button id="weigh-open" type="button" class="weigh-open">Weigh batch</button>
     </section>
 
     <section class="card">
@@ -135,6 +136,38 @@
       that the app opens on its own and works with no signal.
     </p>
   </main>
+
+  <div class="weigh-screen" id="weigh-screen" role="dialog" aria-modal="true" aria-labelledby="weigh-title" tabindex="-1" hidden>
+    <div class="weigh-top">
+      <div>
+        <span class="weigh-kicker">Weigh mode</span>
+        <h2 id="weigh-title">Untitled recipe</h2>
+      </div>
+      <button id="weigh-close" type="button" class="ghost">Done</button>
+    </div>
+    <div class="weigh-body">
+      <div class="weigh-target" id="weigh-target-fields">
+        <label class="field">
+          <span>Target batch weight</span>
+          <input id="weigh-weight" type="number" inputmode="decimal" min="0" step="1" placeholder="1000">
+        </label>
+        <label class="field">
+          <span>Unit</span>
+          <select id="weigh-unit">
+            <option value="g">g</option>
+            <option value="kg">kg</option>
+            <option value="lb">lb</option>
+            <option value="oz">oz</option>
+          </select>
+        </label>
+      </div>
+      <p class="weigh-note" id="weigh-note" hidden></p>
+      <p class="weigh-progress" id="weigh-progress" aria-live="polite" hidden></p>
+      <div id="weigh-rows" class="weigh-rows"></div>
+      <p class="note" id="weigh-empty" hidden>Add a material with an amount first.</p>
+      <button id="weigh-reset" type="button" class="ghost">Reset ticks</button>
+    </div>
+  </div>
 
   <footer class="bar foot">
     <button id="save" type="button">Save recipe</button>

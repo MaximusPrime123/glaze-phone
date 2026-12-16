@@ -165,6 +165,74 @@
     return String(weight) + " " + unit;
   }
 
+  /* The batch units the phone offers, as grams per unit. */
+  var GRAMS_PER_UNIT = { g: 1, kg: 1000, lb: 453.59237, oz: 28.349523125 };
+
+  /* A batch weight in grams. Unknown units and bad numbers give 0. */
+  function batchGrams(weight, unit) {
+    var value = Number(weight) || 0;
+    if (!(value > 0)) return 0;
+    var key = String(unit || "g").trim().toLowerCase();
+    if (key === "grams") key = "g";
+    if (!Object.prototype.hasOwnProperty.call(GRAMS_PER_UNIT, key)) return 0;
+    return value * GRAMS_PER_UNIT[key];
+  }
+
+  /* Whole grams near a whole number, one decimal above 1 g, and two
+     decimals below 1 g so a small colorant does not vanish. */
+  function formatGrams(grams) {
+    var value = Number(grams) || 0;
+    if (Math.abs(value) < 0.005) return "0 g";
+    if (Math.abs(value - Math.round(value)) < 0.005) return Math.round(value) + " g";
+    if (Math.abs(value) < 1) return value.toFixed(2).replace(/0$/, "") + " g";
+    return value.toFixed(1) + " g";
+  }
+
+  /* The rows to weigh, with grams for each. A percent recipe scales its base
+     to the target batch weight and additions ride on top, as on the desktop.
+     A gram recipe keeps its amounts. Rows with no name or amount are left
+     out. `ready` is false for a percent recipe with no target weight yet. */
+  function weighRows(recipe, targetGrams) {
+    recipe = recipe || {};
+    var gramsBasis = recipe.unit === "grams";
+    var usable = [];
+    (recipe.items || []).forEach(function (item, index) {
+      if (String(item && item.name || "").trim() && Number(item.amount) > 0) {
+        usable.push({ item: item, index: index });
+      }
+    });
+    var basePercent = 0;
+    usable.forEach(function (entry) {
+      if (!entry.item.isAddition) basePercent += Number(entry.item.amount) || 0;
+    });
+    if (!(basePercent > 0)) basePercent = 100;
+    var target = Number(targetGrams) > 0 ? Number(targetGrams) : 0;
+    var perPercent = gramsBasis ? 0 : target / basePercent;
+    var rows = usable.map(function (entry) {
+      var amount = Number(entry.item.amount) || 0;
+      return {
+        index: entry.index,
+        name: String(entry.item.name).trim(),
+        amount: amount,
+        isAddition: Boolean(entry.item.isAddition),
+        grams: gramsBasis ? amount : perPercent * amount
+      };
+    });
+    var additionGrams = 0;
+    var totalGrams = 0;
+    rows.forEach(function (row) {
+      totalGrams += row.grams;
+      if (row.isAddition) additionGrams += row.grams;
+    });
+    return {
+      rows: rows,
+      targetGrams: target,
+      ready: gramsBasis || target > 0,
+      additionGrams: additionGrams,
+      totalGrams: totalGrams
+    };
+  }
+
   /* The short line under a saved recipe: its tags, batch size and the first
      line of its note, so the list says what the recipe is about. */
   function summaryText(recipe) {
@@ -214,6 +282,9 @@
     baseTotal: baseTotal,
     baseText: baseText,
     batchText: batchText,
+    batchGrams: batchGrams,
+    formatGrams: formatGrams,
+    weighRows: weighRows,
     summaryText: summaryText,
     asText: asText
   };

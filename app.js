@@ -298,8 +298,8 @@
     $("cone").value = state.cone;
     $("notes").value = state.notes;
     $("tags").value = state.tags;
-    $("batch-weight").value = state.batchWeight || "";
-    $("batch-weight-unit").value = state.batchWeightUnit;
+    clearWeighTicks();
+    syncBatchFields();
     $("delete").hidden = false;
     saveDraft();
     renderRows();
@@ -315,8 +315,8 @@
     $("cone").value = "";
     $("notes").value = "";
     $("tags").value = "";
-    $("batch-weight").value = "";
-    $("batch-weight-unit").value = "g";
+    clearWeighTicks();
+    syncBatchFields();
     $("delete").hidden = true;
     saveDraft();
     renderRows();
@@ -520,6 +520,145 @@
       });
   }
 
+  /* ---------- weigh mode ---------- */
+
+  var weighTicks = {};
+
+  function syncBatchFields() {
+    $("batch-weight").value = state.batchWeight || "";
+    $("batch-weight-unit").value = state.batchWeightUnit || "g";
+    $("weigh-weight").value = state.batchWeight || "";
+    $("weigh-unit").value = state.batchWeightUnit || "g";
+  }
+
+  function clearWeighTicks() {
+    weighTicks = {};
+  }
+
+  function renderWeighProgress(plan) {
+    var progress = $("weigh-progress");
+    var done = 0;
+    var weighed = 0;
+    plan.rows.forEach(function (row) {
+      if (weighTicks[row.index]) {
+        done += 1;
+        weighed += row.grams;
+      }
+    });
+    var complete = plan.rows.length > 0 && done === plan.rows.length;
+    progress.textContent = complete
+      ? "All " + plan.rows.length + " weighed \u00b7 " + recipes.formatGrams(plan.totalGrams)
+      : done + " of " + plan.rows.length + " weighed \u00b7 " +
+        recipes.formatGrams(weighed) + " of " + recipes.formatGrams(plan.totalGrams);
+    progress.classList.toggle("done", complete);
+    $("weigh-reset").disabled = done === 0;
+  }
+
+  function weighRowElement(row, ready, gramsBasis, plan) {
+    var label = document.createElement("label");
+    var ticked = Boolean(weighTicks[row.index]);
+    label.className = "weigh-row" + (ticked ? " ticked" : "");
+
+    var box = document.createElement("input");
+    box.type = "checkbox";
+    box.className = "weigh-check";
+    box.checked = ticked;
+    box.disabled = !ready;
+    box.addEventListener("change", function () {
+      weighTicks[row.index] = box.checked;
+      label.classList.toggle("ticked", box.checked);
+      renderWeighProgress(plan);
+    });
+
+    var text = document.createElement("span");
+    text.className = "weigh-name";
+    var name = document.createElement("strong");
+    name.textContent = row.name;
+    text.appendChild(name);
+    if (!gramsBasis) {
+      var share = document.createElement("span");
+      share.className = "weigh-share";
+      share.textContent = (row.isAddition ? "+" : "") + row.amount + "%";
+      text.appendChild(share);
+    }
+
+    var grams = document.createElement("strong");
+    grams.className = "weigh-grams";
+    grams.textContent = ready ? recipes.formatGrams(row.grams) : "\u2013";
+
+    label.appendChild(box);
+    label.appendChild(text);
+    label.appendChild(grams);
+    return label;
+  }
+
+  function renderWeigh() {
+    if ($("weigh-screen").hidden) return;
+    var gramsBasis = state.unit === "grams";
+    var plan = recipes.weighRows(state, recipes.batchGrams(state.batchWeight, state.batchWeightUnit));
+    var note = $("weigh-note");
+    var progress = $("weigh-progress");
+    var rowsBox = $("weigh-rows");
+    var empty = plan.rows.length === 0;
+
+    $("weigh-title").textContent = String(state.name || "").trim() || "Untitled recipe";
+    $("weigh-target-fields").hidden = gramsBasis;
+    $("weigh-empty").hidden = !empty;
+    note.hidden = empty;
+    progress.hidden = empty || !plan.ready;
+    rowsBox.textContent = "";
+    $("weigh-reset").disabled = empty || !plan.ready;
+
+    if (empty) return;
+
+    if (gramsBasis) {
+      note.textContent = "This recipe is in grams. The amounts do not scale.";
+    } else if (!plan.ready) {
+      note.textContent = "Enter a target batch weight to see grams.";
+    } else {
+      note.textContent = "Base target: " + recipes.formatGrams(plan.targetGrams) +
+        (plan.additionGrams > 0
+          ? ". Additions add " + recipes.formatGrams(plan.additionGrams) + " on top."
+          : ".");
+    }
+
+    var base = plan.rows.filter(function (row) { return !row.isAddition; });
+    var additions = plan.rows.filter(function (row) { return row.isAddition; });
+    base.forEach(function (row) {
+      rowsBox.appendChild(weighRowElement(row, plan.ready, gramsBasis, plan));
+    });
+    if (base.length && additions.length) {
+      var divider = document.createElement("p");
+      divider.className = "weigh-divider";
+      divider.textContent = "Additions (on top of the base)";
+      rowsBox.appendChild(divider);
+    }
+    additions.forEach(function (row) {
+      rowsBox.appendChild(weighRowElement(row, plan.ready, gramsBasis, plan));
+    });
+    if (plan.ready) renderWeighProgress(plan);
+  }
+
+  function openWeighMode() {
+    if (state.unit === "percent" && !(Number(state.batchWeight) > 0)) {
+      state.batchWeight = 1000;
+      state.batchWeightUnit = "g";
+      saveDraft();
+    }
+    clearWeighTicks();
+    syncBatchFields();
+    $("weigh-screen").hidden = false;
+    document.body.classList.add("weighing");
+    renderWeigh();
+    $("weigh-screen").focus();
+  }
+
+  function closeWeighMode() {
+    $("weigh-screen").hidden = true;
+    document.body.classList.remove("weighing");
+    $("weigh-open").focus();
+  }
+
   /* ---------- start ---------- */
 
   /* ---------- a newer version on the server ---------- */
@@ -595,8 +734,8 @@
     $("cone").value = state.cone || "";
     $("notes").value = state.notes || "";
     $("tags").value = state.tags || "";
-    $("batch-weight").value = state.batchWeight || "";
-    $("batch-weight-unit").value = state.batchWeightUnit || "g";
+    clearWeighTicks();
+    syncBatchFields();
     $("delete").hidden = !state.id;
 
     $("name").addEventListener("input", function () {
@@ -617,11 +756,17 @@
     });
     $("batch-weight").addEventListener("input", function () {
       state.batchWeight = Number($("batch-weight").value) || 0;
+      clearWeighTicks();
+      $("weigh-weight").value = $("batch-weight").value;
       saveDraft();
+      if (!$("weigh-screen").hidden) renderWeigh();
     });
     $("batch-weight-unit").addEventListener("change", function () {
       state.batchWeightUnit = $("batch-weight-unit").value;
+      clearWeighTicks();
+      $("weigh-unit").value = state.batchWeightUnit;
       saveDraft();
+      if (!$("weigh-screen").hidden) renderWeigh();
     });
     $("add").addEventListener("click", function () {
       addItem($("search").value.trim());
@@ -649,6 +794,29 @@
       var file = event.target.files && event.target.files[0];
       if (file) importRecipeFile(file);
       event.target.value = "";
+    });
+    $("weigh-open").addEventListener("click", openWeighMode);
+    $("weigh-close").addEventListener("click", closeWeighMode);
+    $("weigh-reset").addEventListener("click", function () {
+      clearWeighTicks();
+      renderWeigh();
+    });
+    $("weigh-weight").addEventListener("input", function () {
+      state.batchWeight = Number($("weigh-weight").value) || 0;
+      $("batch-weight").value = state.batchWeight || "";
+      clearWeighTicks();
+      saveDraft();
+      renderWeigh();
+    });
+    $("weigh-unit").addEventListener("change", function () {
+      state.batchWeightUnit = $("weigh-unit").value;
+      $("batch-weight-unit").value = state.batchWeightUnit;
+      clearWeighTicks();
+      saveDraft();
+      renderWeigh();
+    });
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && !$("weigh-screen").hidden) closeWeighMode();
     });
 
     if (!state.items.length) state.items.push({ name: "", amount: 0, isAddition: false });

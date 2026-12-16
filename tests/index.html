@@ -58,6 +58,13 @@
       return typeof actual === "number" && Math.abs(actual - expected) <= tolerance;
     }
 
+    function clearPhoneStorage(storage) {
+      ["phone-glaze-draft-v1", window.GlazeRecipes.KEY, window.GlazeLibrary.KEY]
+        .forEach(function (key) {
+          try { storage.removeItem(key); } catch (err) { /* ignore */ }
+        });
+    }
+
     function finish() {
       document.title = failed ? "FAILED" : "PASSED";
       log("RESULT " + passed + " passed, " + failed + " failed", "result");
@@ -86,12 +93,6 @@
         .then(function (response) { return response.text(); })
         .then(function (text) {
           return new Promise(function (resolve) {
-            function clearPhoneStorage(storage) {
-              ["phone-glaze-draft-v1", window.GlazeRecipes.KEY, window.GlazeLibrary.KEY]
-                .forEach(function (key) {
-                  try { storage.removeItem(key); } catch (err) { /* ignore */ }
-                });
-            }
             clearPhoneStorage(localStorage);
             window.GlazeRecipes.save(localStorage, {
               id: "desktop-desktop-7",
@@ -209,6 +210,119 @@
             document.body.appendChild(frame);
           });
         });
+    }
+
+    /* Load the real screen with a percent recipe in the draft and use weigh mode. */
+    function runWeighModeUiChecks() {
+      return new Promise(function (resolve) {
+        clearPhoneStorage(localStorage);
+        localStorage.setItem("phone-glaze-draft-v1", JSON.stringify({
+          id: null, name: "Cone 6 Weigh", cone: "cone 6", unit: "percent",
+          notes: "", tags: "", batchWeight: 0, batchWeightUnit: "g",
+          items: [
+            { name: "Custer Feldspar", amount: 35, isAddition: false },
+            { name: "Silica", amount: 25, isAddition: false },
+            { name: "Whiting", amount: 20, isAddition: false },
+            { name: "EPK Kaolin", amount: 20, isAddition: false },
+            { name: "Cobalt Oxide", amount: 1, isAddition: true }
+          ]
+        }));
+        var frame = document.createElement("iframe");
+        frame.hidden = true;
+        frame.src = "../index.html";
+        var settled = false;
+        var limit = window.setTimeout(function () {
+          if (settled) return;
+          settled = true;
+          check("the phone screen loads for the weigh checks", false,
+            "the frame did not load in time");
+          resolve();
+        }, 5000);
+
+        function done() {
+          if (settled) return;
+          settled = true;
+          window.clearTimeout(limit);
+          resolve();
+        }
+
+        frame.onload = function () {
+          if (settled) return;
+          var win = frame.contentWindow;
+          var doc = frame.contentDocument;
+          function rows() { return doc.querySelectorAll("#weigh-rows .weigh-row"); }
+          function grams(index) { return rows()[index].querySelector(".weigh-grams").textContent; }
+          function progress() { return doc.getElementById("weigh-progress").textContent; }
+
+          head("== weigh mode on the phone screen ==");
+          check("the phone screen has a weigh button", Boolean(doc.getElementById("weigh-open")));
+          check("the weigh screen starts hidden", doc.getElementById("weigh-screen").hidden === true);
+          doc.getElementById("weigh-open").click();
+          var screen = doc.getElementById("weigh-screen");
+          var target = doc.getElementById("weigh-weight");
+          var unit = doc.getElementById("weigh-unit");
+          check("the weigh screen opens for the recipe",
+            screen.hidden === false &&
+            doc.getElementById("weigh-title").textContent === "Cone 6 Weigh");
+          check("a percent recipe starts at a 1000 g target",
+            target.value === "1000" && unit.value === "g" &&
+            doc.getElementById("batch-weight").value === "1000",
+            target.value + " " + unit.value);
+          check("weigh mode lists the base rows first, then the addition",
+            rows().length === 5 &&
+            rows()[0].textContent.indexOf("Custer Feldspar") !== -1 &&
+            rows()[4].textContent.indexOf("Cobalt Oxide") !== -1 &&
+            Boolean(doc.querySelector("#weigh-rows .weigh-divider")), String(rows().length));
+          check("grams scale from the percent recipe",
+            grams(0) === "350 g" && grams(1) === "250 g" &&
+            grams(2) === "200 g" && grams(4) === "10 g",
+            [grams(0), grams(1), grams(2), grams(4)].join(" | "));
+          check("the target and additions are named above the rows",
+            doc.getElementById("weigh-note").textContent ===
+              "Base target: 1000 g. Additions add 10 g on top.",
+            doc.getElementById("weigh-note").textContent);
+          check("nothing is weighed at the start",
+            progress() === "0 of 5 weighed \u00b7 0 g of 1010 g", progress());
+          var firstBox = rows()[0].querySelector(".weigh-check");
+          firstBox.click();
+          check("a tick marks the row and moves the progress",
+            firstBox.checked === true && rows()[0].classList.contains("ticked") &&
+            progress() === "1 of 5 weighed \u00b7 350 g of 1010 g",
+            progress());
+
+          unit.value = "kg";
+          unit.dispatchEvent(new win.Event("change", { bubbles: true }));
+          target.value = "2";
+          target.dispatchEvent(new win.Event("input", { bubbles: true }));
+          check("a new target weight rescales the rows and clears the ticks",
+            grams(0) === "700 g" && grams(1) === "500 g" && grams(4) === "20 g" &&
+            progress() === "0 of 5 weighed \u00b7 0 g of 2020 g" &&
+            doc.getElementById("batch-weight").value === "2" &&
+            doc.getElementById("batch-weight-unit").value === "kg",
+            [grams(0), grams(1), grams(4), progress()].join(" | "));
+
+          Array.prototype.forEach.call(rows(), function (row) {
+            row.querySelector(".weigh-check").click();
+          });
+          check("ticking every row finishes the weigh-out",
+            progress() === "All 5 weighed \u00b7 2020 g" &&
+            doc.getElementById("weigh-progress").classList.contains("done"),
+            progress());
+          doc.getElementById("weigh-reset").click();
+          check("reset clears every tick",
+            progress() === "0 of 5 weighed \u00b7 0 g of 2020 g" &&
+            Array.prototype.every.call(rows(), function (row) {
+              return row.querySelector(".weigh-check").checked === false;
+            }),
+            progress());
+          doc.getElementById("weigh-close").click();
+          check("Done closes the weigh screen", screen.hidden === true);
+          clearPhoneStorage(win.localStorage);
+          if (frame.parentNode) frame.parentNode.removeChild(frame);
+          done();
+        };
+        document.body.appendChild(frame);
+      });
     }
 
     var byName = {};
@@ -378,6 +492,66 @@
     check("deleting removes it",
       window.GlazeRecipes.remove(store, saved.id).length === 1 &&
       window.GlazeRecipes.find(store, saved.id) === null);
+
+    /* ---------- weighing a batch ---------- */
+
+    head("== weighing a batch ==");
+    var weighRecipe = {
+      name: "Cone 6 Clear", unit: "percent",
+      items: [
+        { name: "Custer Feldspar", amount: 35, isAddition: false },
+        { name: "Silica", amount: 25, isAddition: false },
+        { name: "Whiting", amount: 20, isAddition: false },
+        { name: "EPK Kaolin", amount: 20, isAddition: false },
+        { name: "Cobalt Oxide", amount: 1, isAddition: true }
+      ]
+    };
+    var weigh1000 = window.GlazeRecipes.weighRows(weighRecipe, 1000);
+    check("a percent recipe scales to the batch weight",
+      weigh1000.rows[0].grams === 350 && weigh1000.rows[1].grams === 250,
+      JSON.stringify(weigh1000.rows));
+    check("an addition rides on top of the base",
+      close(weigh1000.rows[4].grams, 10, 1e-9) && weigh1000.totalGrams === 1010,
+      JSON.stringify([weigh1000.rows[4].grams, weigh1000.totalGrams]));
+    check("the batch units convert to grams",
+      window.GlazeRecipes.batchGrams(2, "kg") === 2000 &&
+      close(window.GlazeRecipes.batchGrams(1, "lb"), 453.59237, 1e-9) &&
+      close(window.GlazeRecipes.batchGrams(1, "oz"), 28.349523125, 1e-9),
+      String(window.GlazeRecipes.batchGrams(1, "lb")));
+    check("an unknown batch unit gives no grams",
+      window.GlazeRecipes.batchGrams(1, "bag") === 0);
+    var weighShort = window.GlazeRecipes.weighRows({
+      unit: "percent",
+      items: [{ name: "Silica", amount: 50 }, { name: "Whiting", amount: 30 }]
+    }, 800);
+    check("a base short of 100 still fills the target batch",
+      weighShort.rows[0].grams === 500 && weighShort.rows[1].grams === 300,
+      JSON.stringify(weighShort.rows));
+    var weighNoTarget = window.GlazeRecipes.weighRows(weighRecipe, 0);
+    check("a percent recipe waits for a target weight",
+      weighNoTarget.ready === false && weighNoTarget.rows.length === 5);
+    var weighGrams = window.GlazeRecipes.weighRows({
+      unit: "grams",
+      items: [
+        { name: "Silica", amount: 300 },
+        { name: "Cobalt Oxide", amount: 5, isAddition: true }
+      ]
+    }, 0);
+    check("a gram recipe keeps its amounts",
+      weighGrams.ready === true && weighGrams.rows[0].grams === 300 &&
+      weighGrams.totalGrams === 305, JSON.stringify(weighGrams.rows));
+    check("blank rows stay out of weigh mode",
+      window.GlazeRecipes.weighRows({
+        unit: "percent",
+        items: [{ name: "", amount: 10 }, { name: "Silica", amount: 0 },
+                { name: "Whiting", amount: 100 }]
+      }, 1000).rows.length === 1);
+    check("grams read the way a scale shows them",
+      window.GlazeRecipes.formatGrams(350) === "350 g" &&
+      window.GlazeRecipes.formatGrams(0.8) === "0.8 g" &&
+      window.GlazeRecipes.formatGrams(0.04) === "0.04 g" &&
+      window.GlazeRecipes.formatGrams(12.34) === "12.3 g",
+      [350, 0.8, 0.04, 12.34].map(window.GlazeRecipes.formatGrams).join(" | "));
 
     /* ---------- the material library ---------- */
 
@@ -787,8 +961,9 @@
         check("the desktop database loads", false, String(err && err.message ? err.message : err));
       })
       .then(runRecipeImportUiChecks)
+      .then(runWeighModeUiChecks)
       .catch(function (err) {
-        check("the recipe file screen checks finish", false,
+        check("the screen checks finish", false,
           String(err && err.message ? err.message : err));
       })
       .then(finish);

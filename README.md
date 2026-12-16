@@ -48,6 +48,11 @@ come across.
   is saved. A material listed twice gets an **Add the amounts into one row**
   button, which adds the two amounts and keeps the other rows where they
   are. On an iPhone the file lands in Files, in Downloads.
+- **Weigh mode.** Open **Weigh batch** under the material rows to scale a
+  percent recipe to a target batch weight. Each material shows its grams, with
+  additions on top of the base. Tap a row to tick it off; the progress line
+  counts rows and grams. **Reset ticks** starts again. A gram recipe shows its
+  amounts as written. Ticks are not saved; closing the view starts fresh.
 - The saved list shows each recipe's tags, batch size and the first line of its
   note. **Copy as text** puts the recipe, its tags, batch size and note on the
   clipboard.
@@ -60,8 +65,9 @@ come across.
 - Firing history, tests, kilns, photos, stock, suppliers and the buy list.
 - Printing, PDF export and Glazy import and export.
 - Deleting a recipe on the phone does not delete it on the desktop.
-- Tags, notes and the batch weight are edited in the top card, shown in the
-  saved list and copied with the recipe. The chemistry does not use them.
+- Tags, notes and the batch weight are edited in the top card (or by the
+  weigh target), shown in the saved list and copied with the recipe. The
+  chemistry does not use them.
 
 ## Run it on this computer
 
@@ -185,7 +191,9 @@ wrote: 87 materials and one recipe with four materials and one colorant. Rebuild
 it with `python tools/make_fixture.py`. The screen checks load the real page in
 a frame and choose `tests/fixtures/desktop-recipes-2026-12-16.json` under
 **Recipes from the desktop**, covering the add path and both answers to the
-changed-copy question.
+changed-copy question. They also open **Weigh batch** on a percent recipe,
+check grams at 1000 g and 2 kg, tick rows, reset the ticks, and close the
+view.
 
 ## Files
 
