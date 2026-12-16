@@ -182,7 +182,10 @@ file. It prints every check and exits non-zero on a failure.
 
 The database checks use `tests/fixtures/desktop.db`, a real file the desktop app
 wrote: 87 materials and one recipe with four materials and one colorant. Rebuild
-it with `python tools/make_fixture.py`.
+it with `python tools/make_fixture.py`. The screen checks load the real page in
+a frame and choose `tests/fixtures/desktop-recipes-2026-12-16.json` under
+**Recipes from the desktop**, covering the add path and both answers to the
+changed-copy question.
 
 ## Files
 
@@ -208,6 +211,7 @@ manifest.webmanifest         name, colours, standalone display
 sw.js                        the service worker: offline cache and update check
 tests/index.html             every check
 tests/fixtures/desktop.db    a small desktop database, for the import checks
+tests/fixtures/desktop-recipes-2026-12-16.json  a desktop recipe file, for the screen checks
 tools/run_tests.py           runs the checks in headless Edge
 tools/export_materials.py    rebuilds data/materials.js from the desktop project
 tools/make_fixture.py        rebuilds the fixture database

@@ -1,0 +1,61 @@
+{
+  "format": "glaze-phone-recipes",
+  "version": 1,
+  "made": "2026-12-16",
+  "materials": "database",
+  "recipes": [
+    {
+      "id": "desktop-7",
+      "name": "Desktop Clear",
+      "cone": "cone 6",
+      "unit": "percent",
+      "notes": "From the computer",
+      "tags": "blue,matte",
+      "batchWeightUnit": "g",
+      "batchWeight": 2000,
+      "items": [
+        {
+          "name": "Custer Feldspar",
+          "amount": 35,
+          "isAddition": false
+        },
+        {
+          "name": "Silica",
+          "amount": 25,
+          "isAddition": false
+        },
+        {
+          "name": "Whiting",
+          "amount": 20,
+          "isAddition": false
+        },
+        {
+          "name": "EPK Kaolin",
+          "amount": 20,
+          "isAddition": false
+        }
+      ]
+    },
+    {
+      "id": "desktop-8",
+      "name": "New Desktop Glaze",
+      "cone": "cone 10",
+      "unit": "percent",
+      "notes": "",
+      "tags": "",
+      "batchWeightUnit": "g",
+      "items": [
+        {
+          "name": "Silica",
+          "amount": 50,
+          "isAddition": false
+        },
+        {
+          "name": "EPK Kaolin",
+          "amount": 50,
+          "isAddition": false
+        }
+      ]
+    }
+  ]
+}

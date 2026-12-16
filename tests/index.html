@@ -63,6 +63,154 @@
       log("RESULT " + passed + " passed, " + failed + " failed", "result");
     }
 
+    /* Load the real screen in a frame and choose a desktop recipe file. */
+    function waitFor(predicate, label) {
+      return new Promise(function (resolve) {
+        var left = 300;
+        function step() {
+          if (predicate()) { resolve(true); return; }
+          if (left <= 0) {
+            check(label, false, "timed out");
+            resolve(false);
+            return;
+          }
+          left -= 1;
+          window.setTimeout(step, 10);
+        }
+        step();
+      });
+    }
+
+    function runRecipeImportUiChecks() {
+      return fetch("fixtures/desktop-recipes-2026-12-16.json")
+        .then(function (response) { return response.text(); })
+        .then(function (text) {
+          return new Promise(function (resolve) {
+            function clearPhoneStorage(storage) {
+              ["phone-glaze-draft-v1", window.GlazeRecipes.KEY, window.GlazeLibrary.KEY]
+                .forEach(function (key) {
+                  try { storage.removeItem(key); } catch (err) { /* ignore */ }
+                });
+            }
+            clearPhoneStorage(localStorage);
+            window.GlazeRecipes.save(localStorage, {
+              id: "desktop-desktop-7",
+              name: "Edited on phone",
+              cone: "cone 6",
+              unit: "percent",
+              notes: "",
+              tags: "",
+              batchWeight: 0,
+              batchWeightUnit: "g",
+              items: [{ name: "Silica", amount: 100, isAddition: false }]
+            });
+
+            var frame = document.createElement("iframe");
+            frame.hidden = true;
+            frame.src = "../index.html";
+            var settled = false;
+            var limit = window.setTimeout(function () {
+              if (settled) return;
+              settled = true;
+              check("the phone screen loads for the recipe file checks", false,
+                "the frame did not load in time");
+              resolve();
+            }, 5000);
+
+            function done() {
+              if (settled) return;
+              settled = true;
+              window.clearTimeout(limit);
+              resolve();
+            }
+
+            frame.onload = function () {
+              if (settled) return;
+              var win = frame.contentWindow;
+              var doc = frame.contentDocument;
+              var calls = [];
+              var answer = false;
+              win.confirm = function (message) {
+                calls.push(String(message));
+                return answer;
+              };
+              function pickDesktopFile() {
+                var file = new win.File(
+                  [text], "desktop-recipes-2026-12-16.json",
+                  { type: "application/json" }
+                );
+                var data = new win.DataTransfer();
+                data.items.add(file);
+                var input = doc.getElementById("recipe-file");
+                input.files = data.files;
+                input.dispatchEvent(new win.Event("change", { bubbles: true }));
+                return input;
+              }
+              function listText() {
+                return doc.getElementById("recipe-list").textContent;
+              }
+              function statusText() {
+                var box = doc.getElementById("recipe-status");
+                return box.hidden ? "" : box.textContent;
+              }
+
+              head("== recipes from the desktop on the phone screen ==");
+              check("the phone screen has the Recipes from the desktop file box",
+                Boolean(doc.getElementById("recipe-file")));
+              check("the saved phone copy is listed before the file is chosen",
+                listText().indexOf("Edited on phone") !== -1, listText());
+
+              var firstInput = pickDesktopFile();
+              waitFor(function () {
+                return calls.length === 1 && statusText().indexOf("Read ") === 0;
+              }, "the screen finishes the cancelled import").then(function () {
+                var question = calls[0] || "";
+                check("choosing the desktop JSON file asks about the changed phone copy",
+                  question.indexOf("1 saved recipe on this phone differs from desktop-recipes-2026-12-16.json.") === 0 &&
+                  question.indexOf("Replace it with the file's copy?") !== -1, question);
+                check("Cancel keeps the phone copy and still adds the new recipe",
+                  listText().indexOf("Edited on phone") !== -1 &&
+                  listText().indexOf("New Desktop Glaze") !== -1 &&
+                  statusText() === "Read desktop-recipes-2026-12-16.json. 1 recipe added, 1 phone copy kept.",
+                  statusText() + " | " + listText());
+                check("the file box is cleared after the first choice",
+                  firstInput.value === "", firstInput.value);
+
+                answer = true;
+                calls = [];
+                pickDesktopFile();
+                return waitFor(function () {
+                  return calls.length === 1 && statusText().indexOf("Read ") === 0;
+                }, "the screen finishes the confirmed import").then(function () {
+                  var saved = window.GlazeRecipes.all(win.localStorage);
+                  check("Confirm replaces the changed copy with the desktop recipe",
+                    listText().indexOf("Desktop Clear") !== -1 &&
+                    listText().indexOf("Edited on phone") === -1, listText());
+                  check("the second import keeps one copy of each recipe",
+                    saved.length === 2 &&
+                    saved.filter(function (r) { return r.id === "desktop-desktop-7"; })[0].name === "Desktop Clear" &&
+                    saved.filter(function (r) { return r.id === "desktop-desktop-8"; })[0].name === "New Desktop Glaze",
+                    JSON.stringify(saved.map(function (r) { return [r.id, r.name]; })));
+                  check("the screen reports the update and the unchanged copy",
+                    statusText() === "Read desktop-recipes-2026-12-16.json. 1 updated, 1 already here.",
+                    statusText());
+                });
+              }).then(function () {
+                clearPhoneStorage(win.localStorage);
+                if (frame.parentNode) frame.parentNode.removeChild(frame);
+                done();
+              }).catch(function (err) {
+                check("the recipe file screen checks finish", false,
+                  String(err && err.message ? err.message : err));
+                if (frame.parentNode) frame.parentNode.removeChild(frame);
+                done();
+              });
+            };
+            document.body.appendChild(frame);
+          });
+        });
+    }
+
     var byName = {};
     (window.GLAZE_MATERIALS || []).forEach(function (material) { byName[material.name] = material; });
 
@@ -637,6 +785,11 @@
       })
       .catch(function (err) {
         check("the desktop database loads", false, String(err && err.message ? err.message : err));
+      })
+      .then(runRecipeImportUiChecks)
+      .catch(function (err) {
+        check("the recipe file screen checks finish", false,
+          String(err && err.message ? err.message : err));
       })
       .then(finish);
   </script>
