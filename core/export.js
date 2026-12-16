@@ -38,31 +38,53 @@
     return total;
   }
 
-  /* The names a recipe lists more than once, in the order they appear. A row
-     with no name or no amount is not a row on the screen, so it is skipped
+  /* One key for each material a row names. When a resolver is given, two
+     names for one material (an alias, or a different case) count as the same
+     row, as they do on the desktop. */
+  function materialKey(name, resolve) {
+    var text = String(name || "").trim();
+    if (!text) return "";
+    if (resolve) {
+      var material = resolve(text);
+      if (material && material.name) {
+        return "material:" + String(material.name).trim().toLowerCase();
+      }
+    }
+    return "name:" + text.toLowerCase();
+  }
+
+  /* The materials a recipe lists more than once, in the order they appear. A
+     row with no name or no amount is not a row on the screen, so it is skipped
      here as the save skips it. */
-  function repeats(recipe) {
+  function repeats(recipe, resolve) {
     var counts = {};
     var order = [];
     (recipe.items || []).forEach(function (item) {
-      var key = String(item.name || "").trim();
-      if (!key || !(Number(item.amount) > 0)) return;
+      var raw = String(item.name || "").trim();
+      if (!raw || !(Number(item.amount) > 0)) return;
+      var key = materialKey(raw, resolve);
       if (!counts[key]) {
-        counts[key] = 1;
+        var material = resolve ? resolve(raw) : null;
+        counts[key] = {
+          count: 1,
+          label: material && material.name ? String(material.name).trim() : raw
+        };
         order.push(key);
       } else {
-        counts[key] += 1;
+        counts[key].count += 1;
       }
     });
-    return order.filter(function (key) { return counts[key] > 1; });
+    return order
+      .filter(function (key) { return counts[key].count > 1; })
+      .map(function (key) { return counts[key].label; });
   }
 
   /* What the desktop would have to settle, one sentence per problem. */
-  function problems(list) {
+  function problems(list, resolve) {
     var lines = [];
     (list || []).forEach(function (recipe) {
       var name = String(recipe.name || "").trim() || "Untitled";
-      repeats(recipe).forEach(function (key) {
+      repeats(recipe, resolve).forEach(function (key) {
         lines.push("\"" + name + "\" writes " + key +
           " twice. Add the amounts into one row, or remove one of the rows.");
       });
@@ -77,8 +99,8 @@
 
   /* The question the phone asks before it exports, or "" when the file is
      ready. One place builds the words, so the screen and the tests agree. */
-  function question(list) {
-    var lines = problems(list);
+  function question(list, resolve) {
+    var lines = problems(list, resolve);
     if (!lines.length) return "";
     var lead = lines.length === 1
       ? "One recipe needs a fix before export:"

@@ -102,21 +102,38 @@
 
   /* One row for a material listed twice: the amounts added, in the place of
      the first row, with the other rows where they were. It stays an addition
-     only when every one of them was. Null when the name is used once, so a
-     press with nothing to merge changes nothing. */
-  function mergeItems(items, name) {
-    var key = String(name || "");
+     only when every one of them was. A resolver, when given, treats two names
+     for one material as the same row. Null when the material is used once, so
+     a press with nothing to merge changes nothing. */
+  function mergeItems(items, name, resolve) {
+    var wanted = String(name || "").trim();
+    var wantedMaterial = resolve ? resolve(wanted) : null;
+    var label = wantedMaterial && wantedMaterial.name
+      ? String(wantedMaterial.name).trim()
+      : wanted;
     var uses = 0;
     var row = null;
     var rows = [];
+    function matches(item) {
+      var text = String(item && item.name || "").trim();
+      if (!text || !wanted) return false;
+      if (resolve) {
+        var found = resolve(text);
+        if (found && wantedMaterial) {
+          return String(found.name || "").trim().toLowerCase() ===
+            String(wantedMaterial.name || "").trim().toLowerCase();
+        }
+      }
+      return text.toLowerCase() === wanted.toLowerCase();
+    }
     (items || []).forEach(function (item) {
-      if (String(item.name || "").trim() !== key) {
+      if (!matches(item)) {
         rows.push(item);
         return;
       }
       uses += 1;
       if (!row) {
-        row = { name: key, amount: 0, isAddition: true };
+        row = { name: label, amount: 0, isAddition: true };
         rows.push(row);
       }
       row.amount += Number(item.amount) || 0;

@@ -27,6 +27,7 @@
   <script src="../core/library.js"></script>
   <script src="../core/export.js"></script>
   <script src="../core/match.js"></script>
+  <script src="../core/desktop_import.js"></script>
   <script src="../core/update.js"></script>
   <script src="../vendor/sql-wasm.js"></script>
   <script src="../core/dbfile.js"></script>
@@ -436,12 +437,29 @@
       inList(shell, "WATCHED", "./core/export.js"));
     check("the name matcher is kept on the phone", inList(shell, "SHELL", "./core/match.js"));
     check("and the update check looks at it", inList(shell, "WATCHED", "./core/match.js"));
+    check("the desktop import file is kept on the phone",
+      inList(shell, "SHELL", "./core/desktop_import.js"));
+    check("and the update check looks at it too",
+      inList(shell, "WATCHED", "./core/desktop_import.js"));
 
     check("a name used once is not a repeat", window.GlazeExport.repeats(
       { items: [{ name: "Silica", amount: 100, isAddition: false }] }).length === 0);
     check("a name used twice is a repeat", window.GlazeExport.repeats(
       { items: [{ name: "Silica", amount: 25, isAddition: false },
                 { name: "Silica", amount: 5, isAddition: false }] }).join(",") === "Silica");
+    var materialIndex = window.GlazeMatch.index(window.GLAZE_MATERIALS);
+    function resolveMaterial(name) {
+      return window.GlazeMatch.find(materialIndex, name);
+    }
+    check("two names for one material count as a repeat",
+      window.GlazeExport.repeats({ items: [
+        { name: "Silica", amount: 50, isAddition: false },
+        { name: "Silica 400 mesh", amount: 5, isAddition: false }] },
+        resolveMaterial).join(",") === "Silica");
+    check("a case variant is a repeat",
+      window.GlazeExport.repeats({ items: [
+        { name: "Silica", amount: 50, isAddition: false },
+        { name: "silica", amount: 5, isAddition: false }] }).join(",") === "Silica");
 
     var mergeStore = fakeStore();
     var doubled = window.GlazeRecipes.save(mergeStore, {
@@ -475,6 +493,100 @@
       window.GlazeExport.problems([mergedOnce]).length === 1 &&
       window.GlazeExport.problems([mergedOnce])[0].indexOf("writes") < 0,
       window.GlazeExport.problems([mergedOnce]).join(" "));
+    var aliasMerged = window.GlazeRecipes.mergeItems([
+      { name: "Silica 400 mesh", amount: 25, isAddition: false },
+      { name: "EPK Kaolin", amount: 20, isAddition: false },
+      { name: "Silica", amount: 5, isAddition: false }
+    ], "Silica", resolveMaterial);
+    check("two names for one material merge into one row",
+      aliasMerged.length === 2 && aliasMerged[0].name === "Silica" &&
+      aliasMerged[0].amount === 30, JSON.stringify(aliasMerged));
+
+    /* ---------- recipes from the desktop app ---------- */
+
+    head("== recipes from the desktop app ==");
+    var desktopFile = JSON.stringify({
+      format: "glaze-phone-recipes", version: 1, made: "2026-12-10",
+      materials: "database",
+      recipes: [{
+        id: "desktop-7", name: "Desktop Clear", cone: "cone 6",
+        unit: "percent", notes: "From the computer", tags: "blue, matte",
+        batchWeight: 2000, batchWeightUnit: "g",
+        items: [{ name: "Silica", amount: 25, isAddition: false }]
+      }]
+    });
+    var desktopRecipes = window.GlazeDesktopImport.parse(desktopFile);
+    check("a desktop recipe file is read",
+      desktopRecipes.length === 1 && desktopRecipes[0].name === "Desktop Clear");
+    check("a desktop recipe keeps its link home",
+      desktopRecipes[0].id === "desktop-desktop-7", desktopRecipes[0].id);
+    check("a desktop recipe keeps its note, tags and batch",
+      desktopRecipes[0].notes === "From the computer" &&
+      window.GlazeRecipes.normalizeTags(desktopRecipes[0].tags) === "blue,matte" &&
+      desktopRecipes[0].batchWeight === 2000, JSON.stringify(desktopRecipes[0]));
+    check("a bad recipe file is refused", (function () {
+      try { window.GlazeDesktopImport.parse("not json"); return false; }
+      catch (err) { return err.message === "That file is not a JSON recipe file."; }
+    })());
+    check("a file from another program is refused", (function () {
+      try {
+        window.GlazeDesktopImport.parse(JSON.stringify({ format: "other" }));
+        return false;
+      } catch (err) {
+        return err.message === "That JSON file is not a Glaze Analyzer recipe file.";
+      }
+    })());
+    check("a newer recipe file version is refused", (function () {
+      try {
+        window.GlazeDesktopImport.parse(JSON.stringify({
+          format: "glaze-phone-recipes", version: 9, recipes: [] }));
+        return false;
+      } catch (err) {
+        return err.message === "That recipe file uses a version this app cannot read.";
+      }
+    })());
+
+    var importStore = fakeStore();
+    var firstPlan = window.GlazeDesktopImport.plan([], desktopRecipes);
+    check("a new desktop recipe is added",
+      firstPlan.add.length === 1 && firstPlan.same.length === 0 &&
+      firstPlan.changed.length === 0);
+    window.GlazeDesktopImport.apply(importStore, firstPlan, false);
+    var keptDesktop = window.GlazeRecipes.all(importStore)[0];
+    check("the desktop recipe lands in the saved list",
+      keptDesktop.name === "Desktop Clear" && keptDesktop.id === "desktop-desktop-7");
+
+    var samePlan = window.GlazeDesktopImport.plan(
+      window.GlazeRecipes.all(importStore), desktopRecipes);
+    check("the same desktop recipe is left alone",
+      samePlan.add.length === 0 && samePlan.same.length === 1 &&
+      samePlan.changed.length === 0);
+    window.GlazeRecipes.save(importStore, {
+      id: "desktop-desktop-7", name: "Edited on phone", cone: "cone 6",
+      items: [{ name: "Silica", amount: 100, isAddition: false }]
+    });
+    var changedPlan = window.GlazeDesktopImport.plan(
+      window.GlazeRecipes.all(importStore), desktopRecipes);
+    check("a phone edit is seen as a changed copy", changedPlan.changed.length === 1);
+    var keptResult = window.GlazeDesktopImport.apply(importStore, changedPlan, false);
+    check("a phone edit is kept when replacement is not confirmed",
+      keptResult.kept === 1 && window.GlazeRecipes.find(
+        importStore, "desktop-desktop-7").name === "Edited on phone");
+    var replaceResult = window.GlazeDesktopImport.apply(importStore, changedPlan, true);
+    check("a confirmed replacement brings the desktop copy back",
+      replaceResult.replaced === 1 && window.GlazeRecipes.find(
+        importStore, "desktop-desktop-7").name === "Desktop Clear");
+
+    var databaseRecipes = window.GlazeDesktopImport.fromDatabase([{
+      id: "desktop-3", name: "Gram Test", cone: "cone 6", amountUnit: "grams",
+      notes: "", tags: "", batchWeight: 0, batchWeightUnit: "g",
+      items: [{ name: "Silica", amount: 300, isAddition: false }]
+    }]);
+    check("a database recipe keeps its link and gram unit",
+      databaseRecipes[0].id === "desktop-desktop-3" &&
+      databaseRecipes[0].unit === "grams" &&
+      databaseRecipes[0].items[0].amount === 300,
+      JSON.stringify(databaseRecipes[0]));
 
     /* ---------- the desktop database ---------- */
 

@@ -13,9 +13,15 @@ come across.
 - **Your real library.** Choose `glaze_analyzer.db` from the desktop program's
   `data` folder, and the app reads it: all materials with their oxide analyses,
   and every recipe with its amounts. It asks before your materials are
-  replaced, adds the recipes to the saved list, and offers **Use the built-in
+  replaced, adds new recipes to the saved list, and offers **Use the built-in
   materials again** so the built-in ones are never lost. Choosing the same
-  file again updates those recipes instead of making copies.
+  file again leaves unchanged recipes alone. If a saved recipe on the phone
+  differs from the file, the app asks before replacing it.
+- **Recipes from the desktop app.** Choose the desktop's
+  `desktop-recipes-YYYY-MM-DD.json` file under **Recipes from the desktop**.
+  New recipes are added, unchanged copies are left alone, and the app asks
+  before replacing a saved copy that differs. The file carries no materials;
+  use the database above if the phone does not know your materials yet.
 - The 89 seeded materials, searchable, until a database is chosen.
 - A row can name a material by any of its other names. `Silica 400 mesh`
   counts as `Silica`, and the suggestions offer every name a material
@@ -33,8 +39,10 @@ come across.
   blank when the computer reads the file. Tags are cleaned the way the desktop
   cleans them (trimmed, lower-case, no repeats, `blue,matte`), so a round trip
   does not change them. Before it writes the file it checks every saved
-  recipe: a material written twice, or a percent recipe whose base rows do
-  not add up to 100, is named, and the export asks before it goes on, so the
+  recipe: a material written twice (including two names for the same
+  material, such as `Silica` and `Silica 400 mesh`, or a different
+  capitalisation), or a percent recipe whose base rows do not add up to 100,
+  is named, and the export asks before it goes on, so the
   file can be right before it reaches the computer. The same two checks run
   under the material rows while you type, so a recipe can be fixed before it
   is saved. A material listed twice gets an **Add the amounts into one row**
@@ -130,20 +138,34 @@ use the new version. Until then the app keeps working, with or without signal.
 
 ## Getting your desktop recipes across
 
-1. On the computer, close the desktop program, so the database is not mid-write.
-2. Send the file to the phone by one of these ways.
+**Recipes only, as a JSON file.** On the computer, open **File → Import phone
+recipes…** and press **Send my recipes to the phone…**. Save
+`desktop-recipes-YYYY-MM-DD.json` and send that file to the phone. In the phone
+app, under **Recipes from the desktop**, tap the file box and choose the JSON
+file. The phone adds recipes that are new and keeps recipes already on the
+phone; when a saved copy on the phone differs from the file, it asks before
+replacing that copy. The file carries recipe names, rows, cone, notes, tags and
+batch size, not material analyses; use the database below if the phone does not
+yet know your materials.
 
-   **Email.** Right-click `data\glaze_analyzer.db`, choose **Send to**, then
-   **Mail recipient**, and send it to your own address. On the phone, open the
-   mail, tap the attachment, tap **Share**, tap **Save to Files**, and choose
-   **On My iPhone**.
-   **OneDrive or iCloud Drive.** Copy the file into your OneDrive or iCloud
-   Drive folder on the computer. On the phone, open that app, tap the file, then
-   **Share**, then **Save to Files**.
-3. In the phone app, under **Your desktop database**, tap **Choose File**, then
-   **Browse**, then the folder you saved the file in. Choose `glaze_analyzer.db`.
+**Database and materials.** On the computer, close the desktop program, so the
+database is not mid-write. Send `data\glaze_analyzer.db` to the phone by one of
+these ways.
 
-The file is small, about 135 KB, so mail is fine. The picker may open on
+**Email.** Right-click `data\glaze_analyzer.db`, choose **Send to**, then
+**Mail recipient**, and send it to your own address. On the phone, open the
+mail, tap the attachment, tap **Share**, tap **Save to Files**, and choose
+**On My iPhone**.
+**OneDrive or iCloud Drive.** Copy the file into your OneDrive or iCloud
+Drive folder on the computer. On the phone, open that app, tap the file, then
+**Share**, then **Save to Files**.
+
+In the phone app, under **Your desktop database**, tap **Choose File**, then
+**Browse**, then the folder you saved the file in. Choose `glaze_analyzer.db`.
+The app asks before your materials are replaced; your saved recipes stay,
+unless you confirm replacing a copy that differs.
+
+The file is about 200 KB, so mail is fine. The picker may open on
 **Recents**: tap **Browse** to reach the Files app.
 
 The file is read in the browser. Nothing is uploaded anywhere.
@@ -171,6 +193,9 @@ app.js                       the screen logic
 core/chemistry.js            UMF, Si:Al and COE, ported from the desktop core
 core/recipes.js              saving and loading recipes (no page, no browser)
 core/library.js              which material library is in use, and the way back
+core/export.js               the recipe file for the computer, and its checks
+core/match.js                matching material names and aliases
+core/desktop_import.js       desktop recipe file and database recipes -> saved list
 core/update.js               compares the kept files with the server
 core/dbfile.js               reading a desktop .db with sql.js
 data/materials.js            the 89 seeded materials, generated

@@ -110,13 +110,24 @@
         the phone: send it to yourself, or put it in iCloud Drive or OneDrive,
         then save it in the Files app. Close the desktop program before you
         copy the file. Choose <code>glaze_analyzer.db</code> here. You will be
-        asked before your materials are replaced; saved recipes are added,
-        never removed.
+        asked before your materials are replaced; saved recipes are kept unless
+        you confirm replacing a copy that differs.
       </p>
       <p class="hint" id="library-state"></p>
       <input id="db-file" type="file" accept=".db,.sqlite,application/vnd.sqlite3,application/octet-stream">
       <button id="restore-materials" type="button" class="ghost" hidden>Use the built-in materials again</button>
       <p class="note" id="db-status" hidden></p>
+    </section>
+
+    <section class="card">
+      <h2>Recipes from the desktop</h2>
+      <p class="hint">
+        Choose a <code>desktop-recipes-YYYY-MM-DD.json</code> file sent from
+        the desktop program. Your saved recipes stay, unless you confirm
+        replacing a copy that differs. Your materials stay as they are.
+      </p>
+      <input id="recipe-file" type="file" accept=".json,application/json">
+      <p class="note" id="recipe-status" hidden></p>
     </section>
 
     <p class="note" id="install-hint" hidden>
@@ -136,6 +147,7 @@
   <script src="core/library.js"></script>
   <script src="core/export.js"></script>
   <script src="core/match.js"></script>
+  <script src="core/desktop_import.js"></script>
   <script src="vendor/sql-wasm.js"></script>
   <script src="core/dbfile.js"></script>
   <script src="app.js"></script>

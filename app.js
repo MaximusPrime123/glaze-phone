@@ -45,6 +45,10 @@
     });
   }
 
+  function resolveMaterial(name) {
+    return window.GlazeMatch.find(byName, name);
+  }
+
   function setStatus(text, isError) {
     var box = $("db-status");
     box.hidden = !text;
@@ -104,7 +108,7 @@
     }
     /* The two checks the export makes, said while the recipe is typed, so a
        repeat or a short total is fixed before the recipe is saved. */
-    warnings = warnings.concat(window.GlazeExport.problems([state]));
+    warnings = warnings.concat(window.GlazeExport.problems([state], resolveMaterial));
     renderFixes();
     var box = $("warnings");
     box.hidden = warnings.length === 0;
@@ -199,7 +203,7 @@
   function renderFixes() {
     var box = $("fixes");
     box.textContent = "";
-    window.GlazeExport.repeats(state).forEach(function (name) {
+    window.GlazeExport.repeats(state, resolveMaterial).forEach(function (name) {
       var button = document.createElement("button");
       button.type = "button";
       button.className = "ghost";
@@ -213,7 +217,7 @@
   }
 
   function mergeRow(name) {
-    var items = recipes.mergeItems(state.items, name);
+    var items = recipes.mergeItems(state.items, name, resolveMaterial);
     if (!items) return;
     state.items = items;
     saveDraft();
@@ -368,9 +372,9 @@
     }
     /* The desktop settles a repeat and a short total before it writes a
        recipe. Say so here, while the recipe is still easy to change. */
-    var question = window.GlazeExport.question(saved);
+    var question = window.GlazeExport.question(saved, resolveMaterial);
     if (question && !window.confirm(question)) {
-      setExportStatus("Export stopped. " + window.GlazeExport.problems(saved).join(" "), true);
+      setExportStatus("Export stopped. " + window.GlazeExport.problems(saved, resolveMaterial).join(" "), true);
       return;
     }
     var now = new Date();
@@ -431,12 +435,64 @@
       .catch(function () { say(unsure); });
   }
 
-  /* ---------- the desktop database ---------- */
+  /* ---------- recipes and materials from the desktop ---------- */
+
+  function setRecipeStatus(text, isError) {
+    var box = $("recipe-status");
+    box.hidden = !text;
+    box.textContent = text || "";
+    box.style.color = isError ? "#a02222" : "var(--brand)";
+    box.style.background = isError ? "#fbeaea" : "var(--brand-soft)";
+  }
+
+  function importIncoming(incoming, sourceName) {
+    var planned = window.GlazeDesktopImport.plan(recipes.all(store), incoming);
+    var replaceChanged = false;
+    if (planned.changed.length) {
+      var count = planned.changed.length;
+      replaceChanged = window.confirm(
+        count + (count === 1 ? " saved recipe on this phone differs" : " saved recipes on this phone differ") +
+        " from " + sourceName + ". Replace " + (count === 1 ? "it" : "them") +
+        " with the file's copy?\n\nPress Cancel to keep the phone copies and still add new recipes."
+      );
+    }
+    var result = window.GlazeDesktopImport.apply(store, planned, replaceChanged);
+    renderRecipeList();
+    protectStorage();
+    return result;
+  }
+
+  function importSummary(result, sourceName) {
+    var parts = [];
+    if (result.added) parts.push(result.added + " recipe" + (result.added === 1 ? "" : "s") + " added");
+    if (result.replaced) parts.push(result.replaced + " updated");
+    if (result.same) parts.push(result.same + " already here");
+    if (result.kept) parts.push(result.kept + " phone cop" + (result.kept === 1 ? "y" : "ies") + " kept");
+    if (!parts.length) return "No saved recipes in " + sourceName + ".";
+    return parts.join(", ") + ".";
+  }
+
+  function importRecipeFile(file) {
+    setRecipeStatus("Reading " + file.name + " \u2026");
+    file.text()
+      .then(function (text) {
+        var incoming = window.GlazeDesktopImport.parse(text);
+        if (!incoming.length) {
+          setRecipeStatus("That file has no recipes.", true);
+          return;
+        }
+        var result = importIncoming(incoming, file.name);
+        setRecipeStatus("Read " + file.name + ". " + importSummary(result, file.name));
+      })
+      .catch(function (err) {
+        setRecipeStatus(err && err.message ? err.message : "That file could not be read.", true);
+      });
+  }
 
   function importFile(file) {
     if (!window.confirm(
       "Replace your material library with the one in " + file.name +
-      "? Your saved recipes stay, and you can go back to the built-in materials afterwards."
+      "? Your saved recipes stay, unless you confirm replacing a copy that differs. You can go back to the built-in materials afterwards."
     )) {
       $("db-file").value = "";
       setStatus("Import cancelled. Nothing changed.");
@@ -452,26 +508,12 @@
         try {
           library.save(store, data.materials);
         } catch (err) { /* a big library may not fit; the screen still works */ }
-        data.recipes.forEach(function (recipe) {
-          recipes.save(store, {
-            id: "desktop-" + recipe.id,
-            name: recipe.name,
-            cone: recipe.cone,
-            /* A gram recipe from the computer must stay one. */
-            unit: recipe.amountUnit,
-            notes: recipe.notes || "",
-            tags: recipe.tags || "",
-            batchWeight: Number(recipe.batchWeight) || 0,
-            batchWeightUnit: recipe.batchWeightUnit || "g",
-            items: recipe.items
-          });
-        });
-        renderRecipeList();
+        var incoming = window.GlazeDesktopImport.fromDatabase(data.recipes);
+        var recipeResult = importIncoming(incoming, file.name);
         renderLibraryState();
         renderNumbers();
-        setStatus("Imported " + data.materials.length + " materials and " +
-          data.recipes.length + " recipe" + (data.recipes.length === 1 ? "" : "s") +
-          " from " + file.name + ".");
+        setStatus("Imported " + data.materials.length + " materials from " +
+          file.name + ". " + importSummary(recipeResult, file.name));
       })
       .catch(function (err) {
         setStatus(err && err.message ? err.message : "That file could not be read.", true);
@@ -601,6 +643,12 @@
     $("db-file").addEventListener("change", function (event) {
       var file = event.target.files && event.target.files[0];
       if (file) importFile(file);
+      event.target.value = "";
+    });
+    $("recipe-file").addEventListener("change", function (event) {
+      var file = event.target.files && event.target.files[0];
+      if (file) importRecipeFile(file);
+      event.target.value = "";
     });
 
     if (!state.items.length) state.items.push({ name: "", amount: 0, isAddition: false });
