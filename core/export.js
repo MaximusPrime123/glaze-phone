@@ -108,16 +108,19 @@
     return lead + "\n\n" + lines.join("\n") + "\n\nExport anyway?";
   }
 
-  /* The text of the file. `source` is "database" or "builtin". */
-  function build(list, source, when) {
+  /* The text of the file. `source` is "database" or "builtin".
+     `firingsByRecipe` maps each recipe id to its firing results; a recipe
+     with none writes the same fields as before. */
+  function build(list, source, when, firingsByRecipe) {
     var date = when || new Date();
+    var allFirings = firingsByRecipe || {};
     return JSON.stringify({
       format: FORMAT,
       version: VERSION,
       made: date.getFullYear() + "-" + pad(date.getMonth() + 1) + "-" + pad(date.getDate()),
       materials: source === "database" ? "database" : "builtin",
       recipes: (list || []).map(function (recipe) {
-        return {
+        var entry = {
           id: String(recipe.id || ""),
           name: String(recipe.name || "").trim() || "Untitled",
           cone: String(recipe.cone || "").trim(),
@@ -145,6 +148,11 @@
             };
           })
         };
+        var firings = allFirings[entry.id];
+        if (Array.isArray(firings) && firings.length) {
+          entry.firings = firings.slice();
+        }
+        return entry;
       })
     }, null, 1);
   }

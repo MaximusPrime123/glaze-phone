@@ -92,6 +92,22 @@
     return write(store, all(store).filter(function (entry) { return entry.id !== id; }));
   }
 
+  /* Mark a saved recipe as changed just now, without changing its fields.
+     Adding a firing result calls this so the computer does not treat the next
+     file as an older copy of the same recipe. */
+  function touch(store, id) {
+    var now = Date.now();
+    var found = false;
+    var list = all(store).map(function (entry) {
+      if (!entry || entry.id !== id) return entry;
+      found = true;
+      entry.savedAt = now;
+      return entry;
+    });
+    if (found) write(store, list);
+    return found;
+  }
+
   function find(store, id) {
     var list = all(store);
     for (var i = 0; i < list.length; i += 1) {
@@ -275,6 +291,7 @@
     all: all,
     save: save,
     remove: remove,
+    touch: touch,
     find: find,
     tidy: tidy,
     mergeItems: mergeItems,

@@ -87,6 +87,46 @@
       <button id="weigh-open" type="button" class="weigh-open">Weigh batch</button>
     </section>
 
+    <section class="card" id="firing-card">
+      <h2>Firing results</h2>
+      <p class="hint" id="firing-needs-save">Save this recipe first, then add a firing result here.</p>
+      <div id="firing-list" class="firing-list"></div>
+      <div id="firing-form" hidden>
+        <h3 class="firing-subhead">Add a firing</h3>
+        <label class="field">
+          <span>Date fired</span>
+          <input id="firing-date" type="date">
+        </label>
+        <label class="field">
+          <span>Cone fired</span>
+          <input id="firing-cone" type="text" placeholder="cone 6" autocomplete="off">
+        </label>
+        <label class="field">
+          <span>Atmosphere</span>
+          <input id="firing-atmosphere" type="text" placeholder="Oxidation" autocomplete="off">
+        </label>
+        <label class="field">
+          <span>Surface result</span>
+          <input id="firing-surface" type="text" placeholder="Glossy, matte, satin" autocomplete="off">
+        </label>
+        <label class="field">
+          <span>Defects</span>
+          <input id="firing-defects" type="text" placeholder="Crazing, pinholing" autocomplete="off">
+        </label>
+        <label class="field">
+          <span>Notes</span>
+          <textarea id="firing-notes" rows="2" placeholder="What happened in the kiln"></textarea>
+        </label>
+        <label class="field">
+          <span>Photo</span>
+          <input id="firing-photo" type="file" accept="image/*">
+        </label>
+        <img id="firing-photo-preview" class="firing-photo-preview" alt="Photo to save with this firing" hidden>
+        <p class="note" id="firing-status" hidden></p>
+        <button id="firing-save" type="button">Save firing</button>
+      </div>
+    </section>
+
     <section class="card">
       <h2>Oxides, as fired</h2>
       <table id="oxides">
@@ -177,6 +217,8 @@
   <script src="data/materials.js"></script>
   <script src="core/chemistry.js"></script>
   <script src="core/recipes.js"></script>
+  <script src="core/firings.js"></script>
+  <script src="core/photo_store.js"></script>
   <script src="core/library.js"></script>
   <script src="core/export.js"></script>
   <script src="core/match.js"></script>

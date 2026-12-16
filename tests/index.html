@@ -24,6 +24,8 @@
   <script src="../data/materials.js"></script>
   <script src="../core/chemistry.js"></script>
   <script src="../core/recipes.js"></script>
+  <script src="../core/firings.js"></script>
+  <script src="../core/photo_store.js"></script>
   <script src="../core/library.js"></script>
   <script src="../core/export.js"></script>
   <script src="../core/match.js"></script>
@@ -59,7 +61,7 @@
     }
 
     function clearPhoneStorage(storage) {
-      ["phone-glaze-draft-v1", window.GlazeRecipes.KEY, window.GlazeLibrary.KEY]
+      ["phone-glaze-draft-v1", window.GlazeRecipes.KEY, window.GlazeFirings.KEY, window.GlazeLibrary.KEY]
         .forEach(function (key) {
           try { storage.removeItem(key); } catch (err) { /* ignore */ }
         });
@@ -325,6 +327,142 @@
       });
     }
 
+    /* Load the real screen on a saved recipe, add a firing result with a
+       photo, check it is kept offline, then remove it. */
+    function runFiringUiChecks() {
+      return new Promise(function (resolve) {
+        clearPhoneStorage(localStorage);
+        var saved = window.GlazeRecipes.save(localStorage, {
+          name: "Kiln Test", cone: "cone 6", unit: "percent",
+          items: [{ name: "Silica", amount: 100, isAddition: false }]
+        });
+        localStorage.setItem("phone-glaze-draft-v1", JSON.stringify({
+          id: saved.id, name: saved.name, cone: saved.cone, unit: "percent",
+          notes: "", tags: "", batchWeight: 0, batchWeightUnit: "g",
+          items: saved.items
+        }));
+        var canvas = document.createElement("canvas");
+        canvas.width = 12;
+        canvas.height = 9;
+        var ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#3b6ea5";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        var png = window.atob(canvas.toDataURL("image/png").split(",")[1]);
+        var frame = document.createElement("iframe");
+        frame.hidden = true;
+        frame.src = "../index.html";
+        var settled = false;
+        var limit = window.setTimeout(function () {
+          if (settled) return;
+          settled = true;
+          check("the phone screen loads for the firing checks", false,
+            "the frame did not load in time");
+          resolve();
+        }, 8000);
+        function done() {
+          if (settled) return;
+          settled = true;
+          window.clearTimeout(limit);
+          resolve();
+        }
+        frame.onload = function () {
+          if (settled) return;
+          var win = frame.contentWindow;
+          var doc = frame.contentDocument;
+          head("== firing results and a photo on the phone screen ==");
+          check("a saved recipe shows the firing form",
+            doc.getElementById("firing-form").hidden === false &&
+            doc.getElementById("firing-needs-save").hidden === true);
+          check("the firing list starts empty",
+            doc.getElementById("firing-list").textContent.indexOf("No firing results yet.") !== -1);
+
+          var bytes = new win.Uint8Array(png.length);
+          for (var i = 0; i < png.length; i += 1) bytes[i] = png.charCodeAt(i);
+          var file = new win.File([bytes], "kiln-tile.png", { type: "image/png" });
+          var transfer = new win.DataTransfer();
+          transfer.items.add(file);
+          var photoInput = doc.getElementById("firing-photo");
+          photoInput.files = transfer.files;
+          photoInput.dispatchEvent(new win.Event("change", { bubbles: true }));
+
+          waitFor(function () {
+            return doc.getElementById("firing-photo-preview").hidden === false;
+          }, "the chosen photo is prepared").then(function (ready) {
+            if (!ready) return;
+            check("the photo preview shows before saving",
+              doc.getElementById("firing-photo-preview").src.indexOf("data:image/jpeg;base64,") === 0,
+              doc.getElementById("firing-photo-preview").src.slice(0, 40));
+            doc.getElementById("firing-date").value = "2026-12-15";
+            doc.getElementById("firing-cone").value = "cone 6";
+            doc.getElementById("firing-atmosphere").value = "Oxidation";
+            doc.getElementById("firing-surface").value = "Glossy";
+            doc.getElementById("firing-defects").value = "Crazing, pinholing";
+            doc.getElementById("firing-notes").value = "Fired at the kiln";
+            doc.getElementById("firing-save").click();
+            return waitFor(function () {
+              var img = doc.querySelector(".firing-item .firing-photo");
+              return doc.querySelectorAll("#firing-list .firing-item").length === 1 &&
+                doc.getElementById("firing-status").textContent === "Firing saved on this phone." &&
+                Boolean(img) && img.hidden === false;
+            }, "the firing result is saved and shown").then(function (shown) {
+              if (!shown) {
+                check("the firing save reaches the screen", false,
+                  doc.getElementById("firing-status").textContent + " | " +
+                  doc.getElementById("firing-list").textContent + " | " +
+                  window.GlazeFirings.all(win.localStorage).length + " stored");
+                return;
+              }
+              var records = window.GlazeFirings.forRecipe(win.localStorage, saved.id);
+              var record = records[0];
+              check("the firing result is kept in phone storage",
+                records.length === 1 && record.date === "2026-12-15" &&
+                record.cone === "cone 6" && record.atmosphere === "Oxidation" &&
+                record.surface === "Glossy" &&
+                record.defects.join("|") === "Crazing|pinholing" &&
+                record.notes === "Fired at the kiln" && Boolean(record.photoId),
+                JSON.stringify(record));
+              var card = doc.querySelector(".firing-item");
+              check("the screen shows the firing result and its photo",
+                card.textContent.indexOf("2026-12-15") !== -1 &&
+                card.textContent.indexOf("Defects: Crazing, pinholing") !== -1 &&
+                card.textContent.indexOf("Fired at the kiln") !== -1 &&
+                card.querySelector(".firing-photo").src.indexOf("data:image/jpeg;base64,") === 0,
+                card.textContent);
+              return win.GlazePhotos.get(record.photoId).then(function (stored) {
+                check("the photo is kept in the phone's offline photo store",
+                  typeof stored === "string" && stored.indexOf("data:image/jpeg;base64,") === 0,
+                  String(stored).slice(0, 40));
+                card.querySelector("button.ghost").click();
+                return waitFor(function () {
+                  return doc.querySelectorAll("#firing-list .firing-item").length === 0;
+                }, "the firing result is removed").then(function (removed) {
+                  if (!removed) return;
+                  check("removing a firing result clears it from phone storage",
+                    window.GlazeFirings.forRecipe(win.localStorage, saved.id).length === 0);
+                  return new Promise(function (wait) { win.setTimeout(wait, 100); })
+                    .then(function () { return win.GlazePhotos.get(record.photoId); })
+                    .then(function (gone) {
+                      check("removing a firing result removes its photo too", gone === null, String(gone));
+                    });
+                });
+              });
+            });
+          }).then(function () {
+            clearPhoneStorage(win.localStorage);
+            if (frame.parentNode) frame.parentNode.removeChild(frame);
+            done();
+          }).catch(function (err) {
+            check("the firing screen checks finish", false,
+              String(err && err.message ? err.message : err));
+            clearPhoneStorage(win.localStorage);
+            if (frame.parentNode) frame.parentNode.removeChild(frame);
+            done();
+          });
+        };
+        document.body.appendChild(frame);
+      });
+    }
+
     var byName = {};
     (window.GLAZE_MATERIALS || []).forEach(function (material) { byName[material.name] = material; });
 
@@ -465,6 +603,15 @@
 
     check("the loaded rows come back as they went in",
       loaded.items.length === 2 && loaded.items[1].name === "Cobalt Oxide");
+
+    var touchedBefore = window.GlazeRecipes.find(store, saved.id).savedAt;
+    var touchedNow = window.GlazeRecipes.touch(store, saved.id);
+    check("marking a recipe changed bumps its save time without touching its rows",
+      touchedNow === true &&
+      window.GlazeRecipes.find(store, saved.id).savedAt >= touchedBefore &&
+      window.GlazeRecipes.find(store, saved.id).name === saved.name);
+    check("marking a recipe that is not there changes nothing",
+      window.GlazeRecipes.touch(store, "not-there") === false);
 
     saved.cone = "cone 10";
     var again = window.GlazeRecipes.save(store, saved);
@@ -636,6 +783,68 @@
     check("a recipe with none of them still writes them",
       JSON.parse(window.GlazeExport.build([{ items: [] }], "builtin")).recipes[0].notes === "");
 
+    /* ---------- firing results on the phone ---------- */
+
+    head("== firing results kept on the phone ==");
+    var firingStore = fakeStore();
+    var firingMade = window.GlazeFirings.add(firingStore, {
+      id: "firing-a", recipeId: "recipe-a", date: "2026-12-15",
+      cone: "cone 6", atmosphere: "Oxidation", surface: "Glossy",
+      defects: "Crazing, pinholing, crazing", notes: "Top shelf",
+      photoId: "photo-a", photoName: "tile.jpg"
+    });
+    check("a firing result is kept for its recipe",
+      window.GlazeFirings.forRecipe(firingStore, "recipe-a").length === 1 &&
+      firingMade.id === "firing-a");
+    check("another recipe does not see it",
+      window.GlazeFirings.forRecipe(firingStore, "recipe-b").length === 0);
+    check("defects are split and repeats dropped",
+      firingMade.defects.join("|") === "Crazing|pinholing",
+      JSON.stringify(firingMade.defects));
+    check("a firing result can be removed",
+      window.GlazeFirings.remove(firingStore, "firing-a") !== null &&
+      window.GlazeFirings.forRecipe(firingStore, "recipe-a").length === 0);
+    var toDelete = window.GlazeFirings.add(firingStore, {
+      id: "firing-b", recipeId: "recipe-a", surface: "Matte"
+    });
+    check("removing a recipe removes its firing results",
+      window.GlazeFirings.removeRecipe(firingStore, "recipe-a").length === 1 &&
+      window.GlazeFirings.all(firingStore).length === 0,
+      JSON.stringify(toDelete));
+
+    var photoPart = window.GlazeFirings.photoFromDataUrl(
+      "data:image/jpeg;base64,QUJD", "tile.jpg");
+    check("a stored photo becomes base64 export data",
+      photoPart && photoPart.name === "tile.jpg" && photoPart.data === "QUJD",
+      JSON.stringify(photoPart));
+    var firingExport = window.GlazeFirings.exportList([{
+      id: "f-1", recipeId: "recipe-a", date: "2026-12-15", cone: "cone 6",
+      atmosphere: "Oxidation", surface: "Glossy", defects: ["Crazing"],
+      notes: "Good", photoId: "photo-1"
+    }], { "photo-1": photoPart });
+    var firedFile = JSON.parse(window.GlazeExport.build([
+      { id: "recipe-a", name: "Fired Glaze", items: [] }
+    ], "database", new Date(2026, 11, 16), { "recipe-a": firingExport }));
+    var exportedFiring = firedFile.recipes[0].firings[0];
+    check("the export carries the firing result",
+      firedFile.recipes[0].firings.length === 1 &&
+      exportedFiring.id === "f-1" &&
+      exportedFiring.date === "2026-12-15" &&
+      exportedFiring.surface === "Glossy" &&
+      exportedFiring.defects[0] === "Crazing" &&
+      exportedFiring.notes === "Good",
+      JSON.stringify(exportedFiring));
+    check("the export carries the photo bytes",
+      exportedFiring.photo && exportedFiring.photo.name === "tile.jpg" &&
+      exportedFiring.photo.data === "QUJD",
+      JSON.stringify(exportedFiring.photo));
+    check("a recipe with no firing results adds no empty list",
+      firedFile.recipes[0].id === "recipe-a" &&
+      !("firings" in JSON.parse(window.GlazeExport.build([
+        { id: "recipe-a", items: [] }
+      ], "builtin")).recipes[0]));
+
+
     /* ---------- a recipe that needs a fix before export ---------- */
 
     head("== a recipe that needs a fix before export ==");
@@ -763,6 +972,14 @@
       inList(shell, "SHELL", "./core/desktop_import.js"));
     check("and the update check looks at it too",
       inList(shell, "WATCHED", "./core/desktop_import.js"));
+    check("the firing records file is kept on the phone",
+      inList(shell, "SHELL", "./core/firings.js"));
+    check("and the update check looks at it",
+      inList(shell, "WATCHED", "./core/firings.js"));
+    check("the photo store file is kept on the phone",
+      inList(shell, "SHELL", "./core/photo_store.js"));
+    check("and the update check looks at it",
+      inList(shell, "WATCHED", "./core/photo_store.js"));
 
     check("a name used once is not a repeat", window.GlazeExport.repeats(
       { items: [{ name: "Silica", amount: 100, isAddition: false }] }).length === 0);
@@ -962,6 +1179,7 @@
       })
       .then(runRecipeImportUiChecks)
       .then(runWeighModeUiChecks)
+      .then(runFiringUiChecks)
       .catch(function (err) {
         check("the screen checks finish", false,
           String(err && err.message ? err.message : err));

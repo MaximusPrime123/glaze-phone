@@ -95,7 +95,7 @@ main { padding: 12px; }
   margin-bottom: 4px;
 }
 
-input[type="text"], input[type="number"], select, textarea {
+input[type="text"], input[type="number"], input[type="date"], select, textarea {
   width: 100%;
   padding: 12px;
   font-size: 17px;
@@ -375,3 +375,59 @@ body.weighing { overflow: hidden; }
 }
 
 #weigh-reset { width: 100%; margin-top: 12px; }
+
+input[type="file"] {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 0;
+  font-size: 15px;
+}
+.firing-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+.firing-item {
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fbfaf7;
+}
+.firing-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 10px;
+}
+.firing-meta { color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
+.firing-item p { margin: 6px 0 0; overflow-wrap: anywhere; }
+.firing-defects { font-size: 14px; color: var(--warn); }
+.firing-notes { white-space: pre-wrap; }
+.firing-photo {
+  display: block;
+  width: 100%;
+  max-height: 180px;
+  margin-top: 8px;
+  object-fit: cover;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.firing-photo.open { max-height: none; object-fit: contain; }
+.firing-photo-preview {
+  display: block;
+  width: 100%;
+  max-height: 180px;
+  margin: 0 0 10px;
+  object-fit: cover;
+  border-radius: 8px;
+}
+.firing-item button.ghost {
+  min-height: 44px;
+  margin-top: 8px;
+  padding: 10px 16px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.firing-subhead {
+  margin: 4px 0 10px;
+  font-size: 15px;
+  font-weight: 600;
+}
+#firing-save { width: 100%; }

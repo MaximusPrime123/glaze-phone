@@ -36,7 +36,8 @@ come across.
   to the computer as a gram recipe, not as the same numbers read as
   percentages. It also carries the recipe's **Notes**, **Tags** and **Batch
   weight** (with its unit, `g`, `kg`, `lb` or `oz`), so one edited here is not
-  blank when the computer reads the file. Tags are cleaned the way the desktop
+  blank when the computer reads the file. It also carries each recipe's firing
+  results, with their photos, so the desktop can bring them back. Tags are cleaned the way the desktop
   cleans them (trimmed, lower-case, no repeats, `blue,matte`), so a round trip
   does not change them. Before it writes the file it checks every saved
   recipe: a material written twice (including two names for the same
@@ -53,6 +54,18 @@ come across.
   additions on top of the base. Tap a row to tick it off; the progress line
   counts rows and grams. **Reset ticks** starts again. A gram recipe shows its
   amounts as written. Ticks are not saved; closing the view starts fresh.
+- **Firing results and photos.** Save a recipe, then use **Firing results** to
+  add a firing: date, cone fired, atmosphere, surface result, defects, notes
+  and a photo. The photo is shrunk on the phone and kept offline: firing
+  records in phone storage and photos in IndexedDB, with a localStorage
+  fallback. Firing results show under the recipe with their photo; tap the
+  photo to open or close it. **Remove** deletes one firing and its photo, and
+  deleting a recipe deletes its firing results. Adding a firing also marks the
+  recipe as changed, so the desktop accepts new firing results for a recipe
+  whose rows did not change. **Export…** includes each recipe's firing results
+  and photos. The desktop import writes each new one as a firing test with its
+  photo in the recipe folder; importing the same file again does not add it
+  twice.
 - The saved list shows each recipe's tags, batch size and the first line of its
   note. **Copy as text** puts the recipe, its tags, batch size and note on the
   clipboard.
@@ -62,7 +75,9 @@ come across.
 
 ## Not built yet
 
-- Firing history, tests, kilns, photos, stock, suppliers and the buy list.
+- Kiln loads, test records, stock, suppliers and the buy list. Firing results
+  can be added and removed on the phone, but not edited, and a firing removed
+  on the phone is not removed on the desktop.
 - Printing, PDF export and Glazy import and export.
 - Deleting a recipe on the phone does not delete it on the desktop.
 - Tags, notes and the batch weight are edited in the top card (or by the
@@ -193,7 +208,8 @@ a frame and choose `tests/fixtures/desktop-recipes-2026-12-16.json` under
 **Recipes from the desktop**, covering the add path and both answers to the
 changed-copy question. They also open **Weigh batch** on a percent recipe,
 check grams at 1000 g and 2 kg, tick rows, reset the ticks, and close the
-view.
+view. The firing checks load a saved recipe, add a firing with a photo, check
+that both are kept offline, and remove it again.
 
 ## Files
 
@@ -203,6 +219,8 @@ app.css                      the look, sized for a phone
 app.js                       the screen logic
 core/chemistry.js            UMF, Si:Al and COE, ported from the desktop core
 core/recipes.js              saving and loading recipes (no page, no browser)
+core/firings.js              firing records kept on the phone and their export shape
+core/photo_store.js          offline firing photos (IndexedDB with a fallback)
 core/library.js              which material library is in use, and the way back
 core/export.js               the recipe file for the computer, and its checks
 core/match.js                matching material names and aliases

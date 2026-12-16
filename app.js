@@ -12,6 +12,8 @@
   var DRAFT_KEY = "phone-glaze-draft-v1";
 
   var recipes = window.GlazeRecipes;
+  var firings = window.GlazeFirings;
+  var photos = window.GlazePhotos;
   var library = window.GlazeLibrary;
   var store = window.localStorage;
   var materials = [];
@@ -20,6 +22,10 @@
     id: null, name: "", cone: "", unit: "percent",
     notes: "", tags: "", batchWeight: 0, batchWeightUnit: "g", items: []
   };
+  var pendingPhoto = null;
+  var firingPhotoToken = 0;
+  var firingListToken = 0;
+  var firingSaving = false;
 
   function $(id) { return document.getElementById(id); }
 
@@ -299,11 +305,13 @@
     $("notes").value = state.notes;
     $("tags").value = state.tags;
     clearWeighTicks();
+    resetFiringForm();
     syncBatchFields();
     $("delete").hidden = false;
     saveDraft();
     renderRows();
     renderNumbers();
+    renderFirings();
   }
 
   function newRecipe() {
@@ -316,11 +324,13 @@
     $("notes").value = "";
     $("tags").value = "";
     clearWeighTicks();
+    resetFiringForm();
     syncBatchFields();
     $("delete").hidden = true;
     saveDraft();
     renderRows();
     renderNumbers();
+    renderFirings();
   }
 
   function saveRecipe() {
@@ -341,6 +351,7 @@
     $("tags").value = state.tags;
     $("delete").hidden = false;
     renderRecipeList();
+    renderFirings();
     protectStorage();
     var button = $("save");
     button.textContent = "Saved";
@@ -349,9 +360,270 @@
 
   function deleteRecipe() {
     if (!state.id) return;
+    var removedFirings = firings.removeRecipe(store, state.id);
+    removedFirings.forEach(function (record) {
+      if (record.photoId) photos.remove(record.photoId).catch(function () { /* gone already */ });
+    });
     recipes.remove(store, state.id);
     newRecipe();
     renderRecipeList();
+  }
+
+  /* ---------- firing results kept on this phone ---------- */
+
+  function todayText() {
+    var now = new Date();
+    function pad(value) { return value < 10 ? "0" + value : String(value); }
+    return now.getFullYear() + "-" + pad(now.getMonth() + 1) + "-" + pad(now.getDate());
+  }
+
+  function setFiringStatus(text, isError) {
+    var box = $("firing-status");
+    box.hidden = !text;
+    box.textContent = text || "";
+    box.classList.toggle("good", !isError);
+  }
+
+  function resetFiringForm() {
+    firingPhotoToken += 1;
+    pendingPhoto = null;
+    firingSaving = false;
+    $("firing-date").value = todayText();
+    $("firing-cone").value = "";
+    $("firing-atmosphere").value = "";
+    $("firing-surface").value = "";
+    $("firing-defects").value = "";
+    $("firing-notes").value = "";
+    $("firing-photo").value = "";
+    var preview = $("firing-photo-preview");
+    preview.hidden = true;
+    preview.removeAttribute("src");
+    $("firing-save").disabled = false;
+    var status = $("firing-status");
+    status.hidden = true;
+    status.textContent = "";
+  }
+
+  /* Shrink and turn the chosen photo into a JPEG data URL before it is kept.
+     A camera photo is much larger than it needs to be on this screen. */
+  function shrinkPhoto(file) {
+    return new Promise(function (resolve, reject) {
+      if (!file) { reject(new Error("Choose a photo first.")); return; }
+      if (file.type && file.type.indexOf("image/") !== 0) {
+        reject(new Error("Choose a photo file."));
+        return;
+      }
+      var reader = new FileReader();
+      reader.onerror = function () { reject(new Error("That photo could not be read.")); };
+      reader.onload = function () {
+        var img = new Image();
+        img.onerror = function () { reject(new Error("That photo could not be read.")); };
+        img.onload = function () {
+          try {
+            var width = img.naturalWidth || img.width;
+            var height = img.naturalHeight || img.height;
+            if (!width || !height) throw new Error("empty photo");
+            var max = 1600;
+            var scale = Math.min(1, max / Math.max(width, height));
+            var canvas = document.createElement("canvas");
+            canvas.width = Math.max(1, Math.round(width * scale));
+            canvas.height = Math.max(1, Math.round(height * scale));
+            var ctx = canvas.getContext("2d");
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            var dataUrl = canvas.toDataURL("image/jpeg", 0.8);
+            var name = String(file.name || "").replace(/\.[^.]+$/, "") || "firing-photo";
+            resolve({ name: name + ".jpg", dataUrl: dataUrl });
+          } catch (err) {
+            reject(new Error("That photo could not be read."));
+          }
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function firingCard(record, token) {
+    var card = document.createElement("div");
+    card.className = "firing-item";
+
+    var head = document.createElement("div");
+    head.className = "firing-head";
+    var date = document.createElement("strong");
+    date.textContent = record.date || "No date";
+    head.appendChild(date);
+    var meta = document.createElement("span");
+    meta.className = "firing-meta";
+    meta.textContent = [record.cone, record.atmosphere, record.surface]
+      .filter(Boolean).join(" \u00b7 ");
+    if (meta.textContent) head.appendChild(meta);
+    card.appendChild(head);
+
+    var defects = firings.splitDefects(record.defects);
+    if (defects.length) {
+      var defectLine = document.createElement("p");
+      defectLine.className = "firing-defects";
+      defectLine.textContent = "Defects: " + defects.join(", ");
+      card.appendChild(defectLine);
+    }
+    if (record.notes) {
+      var note = document.createElement("p");
+      note.className = "firing-notes";
+      note.textContent = record.notes;
+      card.appendChild(note);
+    }
+    if (record.photoId) {
+      var img = document.createElement("img");
+      img.className = "firing-photo";
+      img.hidden = true;
+      img.alt = "Firing photo" + (record.date ? " from " + record.date : "");
+      img.title = "Tap to open or close the photo";
+      img.tabIndex = 0;
+      img.setAttribute("role", "button");
+      function togglePhoto() { img.classList.toggle("open"); }
+      img.addEventListener("click", togglePhoto);
+      img.addEventListener("keydown", function (event) {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        event.preventDefault();
+        togglePhoto();
+      });
+      card.appendChild(img);
+      photos.get(record.photoId).then(function (dataUrl) {
+        if (token !== firingListToken || !dataUrl) return;
+        img.src = dataUrl;
+        img.hidden = false;
+      }).catch(function () { /* the firing still reads without its photo */ });
+    }
+
+    var remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "ghost";
+    remove.textContent = "Remove";
+    remove.setAttribute("aria-label", "Remove firing result" + (record.date ? " from " + record.date : ""));
+    remove.addEventListener("click", function () { removeFiring(record.id); });
+    card.appendChild(remove);
+    return card;
+  }
+
+  function renderFirings() {
+    var token = ++firingListToken;
+    var list = $("firing-list");
+    list.textContent = "";
+    $("firing-needs-save").hidden = Boolean(state.id);
+    $("firing-form").hidden = !state.id;
+    if (!state.id) return;
+
+    var records = firings.forRecipe(store, state.id).slice().sort(function (a, b) {
+      var left = a.date || "";
+      var right = b.date || "";
+      if (left !== right) {
+        if (!left) return 1;
+        if (!right) return -1;
+        return left < right ? 1 : -1;
+      }
+      return (Number(b.savedAt) || 0) - (Number(a.savedAt) || 0);
+    });
+    if (!records.length) {
+      var empty = document.createElement("p");
+      empty.className = "hint firing-empty";
+      empty.textContent = "No firing results yet.";
+      list.appendChild(empty);
+      return;
+    }
+    records.forEach(function (record) { list.appendChild(firingCard(record, token)); });
+  }
+
+  function removeFiring(id) {
+    var record = null;
+    firings.forRecipe(store, state.id).forEach(function (entry) {
+      if (entry.id === id) record = entry;
+    });
+    if (!record) return;
+    firings.remove(store, id);
+    if (record.photoId) photos.remove(record.photoId).catch(function () { /* gone already */ });
+    renderFirings();
+  }
+
+  function saveFiring() {
+    if (firingSaving) return;
+    if (!state.id) {
+      setFiringStatus("Save the recipe first, then add a firing result.", true);
+      return;
+    }
+    var date = $("firing-date").value.trim();
+    var cone = $("firing-cone").value.trim();
+    var atmosphere = $("firing-atmosphere").value.trim();
+    var surface = $("firing-surface").value.trim();
+    var defects = firings.splitDefects($("firing-defects").value);
+    var notes = $("firing-notes").value.trim();
+    var photo = pendingPhoto;
+    if (!cone && !atmosphere && !surface && !defects.length && !notes && !photo) {
+      setFiringStatus("Add a result, a note, or a photo first.", true);
+      return;
+    }
+    var recipeId = state.id;
+    var id = firings.newId();
+    var photoId = photo ? id + "-photo" : "";
+    var button = $("firing-save");
+    firingSaving = true;
+    button.disabled = true;
+    setFiringStatus("Saving the firing \u2026", false);
+    var stored = photo ? photos.put(photoId, photo.dataUrl) : Promise.resolve();
+    stored.then(function () {
+      try {
+        firings.add(store, {
+          id: id, recipeId: recipeId, date: date, cone: cone,
+          atmosphere: atmosphere, surface: surface, defects: defects,
+          notes: notes, photoId: photoId,
+          photoName: photo ? photo.name : ""
+        });
+        try { recipes.touch(store, recipeId); } catch (err) { /* the firing is already kept */ }
+      } catch (err) {
+        if (photoId) photos.remove(photoId).catch(function () { /* nothing kept */ });
+        throw err;
+      }
+    }).then(function () {
+      firingSaving = false;
+      button.disabled = false;
+      resetFiringForm();
+      renderFirings();
+      renderRecipeList();
+      setFiringStatus("Firing saved on this phone.", false);
+    }, function () {
+      firingSaving = false;
+      button.disabled = false;
+      if (photoId) photos.remove(photoId).catch(function () { /* nothing kept */ });
+      setFiringStatus("Could not save the firing or photo on this phone.", true);
+    });
+  }
+
+  /* Load the photos kept for the export. A photo that cannot be read is left
+     out; the firing result still travels. */
+  function collectFirings(saved) {
+    var waiting = {};
+    var jobs = [];
+    saved.forEach(function (recipe) {
+      var records = firings.forRecipe(store, recipe.id);
+      if (!records.length) return;
+      var photoById = {};
+      waiting[recipe.id] = { records: records, photos: photoById };
+      records.forEach(function (record) {
+        if (!record.photoId) return;
+        jobs.push(photos.get(record.photoId).then(function (dataUrl) {
+          var photo = firings.photoFromDataUrl(dataUrl, record.photoName);
+          if (photo) photoById[record.photoId] = photo;
+        }).catch(function () { /* a missing photo does not stop the export */ }));
+      });
+    });
+    return Promise.all(jobs).then(function () {
+      var out = {};
+      Object.keys(waiting).forEach(function (id) {
+        out[id] = firings.exportList(waiting[id].records, waiting[id].photos);
+      });
+      return out;
+    });
   }
 
   /* ---------- sending the recipes to the computer ---------- */
@@ -379,16 +651,24 @@
     }
     var now = new Date();
     var name = window.GlazeExport.filename(now);
-    var text = window.GlazeExport.build(saved, library.current(store).source, now);
-    var link = document.createElement("a");
-    link.href = URL.createObjectURL(new Blob([text], { type: "application/json" }));
-    link.download = name;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    window.setTimeout(function () { URL.revokeObjectURL(link.href); }, 5000);
-    setExportStatus("Sent " + saved.length + " recipe" + (saved.length === 1 ? "" : "s") +
-      " as " + name + ". On an iPhone the file is in Files, in Downloads.");
+    setExportStatus("Preparing " + name + "\u2026", false);
+    collectFirings(saved).then(function (firingData) {
+      var text = window.GlazeExport.build(saved, library.current(store).source, now, firingData);
+      var link = document.createElement("a");
+      link.href = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+      link.download = name;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.setTimeout(function () { URL.revokeObjectURL(link.href); }, 5000);
+      var firingCount = 0;
+      Object.keys(firingData).forEach(function (key) { firingCount += firingData[key].length; });
+      setExportStatus("Sent " + saved.length + " recipe" + (saved.length === 1 ? "" : "s") +
+        (firingCount ? " with " + firingCount + " firing result" + (firingCount === 1 ? "" : "s") : "") +
+        " as " + name + ". On an iPhone the file is in Files, in Downloads.");
+    }).catch(function () {
+      setExportStatus("Could not prepare the export. Try again.", true);
+    });
   }
 
   /* The open recipe as plain text, for a message or a note app. */
@@ -815,14 +1095,38 @@
       saveDraft();
       renderWeigh();
     });
+    $("firing-photo").addEventListener("change", function (event) {
+      var file = event.target.files && event.target.files[0];
+      event.target.value = "";
+      if (!file) return;
+      var token = ++firingPhotoToken;
+      pendingPhoto = null;
+      var preview = $("firing-photo-preview");
+      preview.hidden = true;
+      preview.removeAttribute("src");
+      setFiringStatus("Preparing the photo \u2026", false);
+      shrinkPhoto(file).then(function (photo) {
+        if (token !== firingPhotoToken) return;
+        pendingPhoto = photo;
+        preview.src = photo.dataUrl;
+        preview.hidden = false;
+        setFiringStatus("Photo ready. Press Save firing to keep it.", false);
+      }, function (err) {
+        if (token !== firingPhotoToken) return;
+        setFiringStatus(err && err.message ? err.message : "That photo could not be read.", true);
+      });
+    });
+    $("firing-save").addEventListener("click", saveFiring);
     document.addEventListener("keydown", function (event) {
       if (event.key === "Escape" && !$("weigh-screen").hidden) closeWeighMode();
     });
 
     if (!state.items.length) state.items.push({ name: "", amount: 0, isAddition: false });
+    resetFiringForm();
     renderRows();
     renderNumbers();
     renderRecipeList();
+    renderFirings();
     renderLibraryState();
     showInstallHint();
     protectStorage();
