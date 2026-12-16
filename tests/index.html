@@ -369,6 +369,12 @@
           if (settled) return;
           var win = frame.contentWindow;
           var doc = frame.contentDocument;
+          var calls = [];
+          var answer = false;
+          win.confirm = function (message) {
+            calls.push(String(message));
+            return answer;
+          };
           head("== firing results and a photo on the phone screen ==");
           check("a saved recipe shows the firing form",
             doc.getElementById("firing-form").hidden === false &&
@@ -432,18 +438,31 @@
                 check("the photo is kept in the phone's offline photo store",
                   typeof stored === "string" && stored.indexOf("data:image/jpeg;base64,") === 0,
                   String(stored).slice(0, 40));
+                answer = false;
                 card.querySelector("button.ghost").click();
-                return waitFor(function () {
-                  return doc.querySelectorAll("#firing-list .firing-item").length === 0;
-                }, "the firing result is removed").then(function (removed) {
-                  if (!removed) return;
-                  check("removing a firing result clears it from phone storage",
-                    window.GlazeFirings.forRecipe(win.localStorage, saved.id).length === 0);
-                  return new Promise(function (wait) { win.setTimeout(wait, 100); })
-                    .then(function () { return win.GlazePhotos.get(record.photoId); })
-                    .then(function (gone) {
-                      check("removing a firing result removes its photo too", gone === null, String(gone));
-                    });
+                check("removing a firing result asks before it deletes anything",
+                  calls.length === 1 &&
+                  calls[0] === "Delete the firing result from 2026-12-15 and its photo? This cannot be undone.",
+                  calls[0]);
+                check("Cancel keeps the firing result on the phone",
+                  window.GlazeFirings.forRecipe(win.localStorage, saved.id).length === 1 &&
+                  doc.querySelectorAll("#firing-list .firing-item").length === 1);
+                return win.GlazePhotos.get(record.photoId).then(function (kept) {
+                  check("Cancel keeps the photo too", kept === stored, String(kept).slice(0, 40));
+                  answer = true;
+                  card.querySelector("button.ghost").click();
+                  return waitFor(function () {
+                    return doc.querySelectorAll("#firing-list .firing-item").length === 0;
+                  }, "the firing result is removed").then(function (removed) {
+                    if (!removed) return;
+                    check("Confirming removes the firing result from phone storage",
+                      window.GlazeFirings.forRecipe(win.localStorage, saved.id).length === 0);
+                    return new Promise(function (wait) { win.setTimeout(wait, 100); })
+                      .then(function () { return win.GlazePhotos.get(record.photoId); })
+                      .then(function (gone) {
+                        check("Confirming removes its photo too", gone === null, String(gone));
+                      });
+                  });
                 });
               });
             });

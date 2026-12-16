@@ -541,6 +541,10 @@
       if (entry.id === id) record = entry;
     });
     if (!record) return;
+    var question = "Delete the firing result" +
+      (record.date ? " from " + record.date : "") +
+      (record.photoId ? " and its photo" : "") + "? This cannot be undone.";
+    if (!window.confirm(question)) return;
     firings.remove(store, id);
     if (record.photoId) photos.remove(record.photoId).catch(function () { /* gone already */ });
     renderFirings();

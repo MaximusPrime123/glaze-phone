@@ -6,7 +6,7 @@
  * ("CHECK_VERSION"). The worker downloads the ones that changed and says so,
  * so a reload shows the new version.
  */
-var CACHE = "glaze-shell-v10";
+var CACHE = "glaze-shell-v11";
 var SHELL = [
   "./",
   "./index.html",

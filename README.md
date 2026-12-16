@@ -59,9 +59,10 @@ come across.
   and a photo. The photo is shrunk on the phone and kept offline: firing
   records in phone storage and photos in IndexedDB, with a localStorage
   fallback. Firing results show under the recipe with their photo; tap the
-  photo to open or close it. **Remove** deletes one firing and its photo, and
-  deleting a recipe deletes its firing results. Adding a firing also marks the
-  recipe as changed, so the desktop accepts new firing results for a recipe
+  photo to open or close it. **Remove** asks first, then deletes one firing and
+  its photo. Deleting a recipe deletes its firing results. Adding a firing also
+  marks the recipe as changed, so the desktop accepts new firing results for a
+  recipe
   whose rows did not change. **Export…** includes each recipe's firing results
   and photos. The desktop import writes each new one as a firing test with its
   photo in the recipe folder; importing the same file again does not add it
